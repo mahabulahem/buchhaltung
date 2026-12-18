@@ -3,7 +3,7 @@
 window.Logik = (() => {
   const module = {
   "./stammdaten": function (module, exports, require, __dirname, process, Buffer) {
-module.exports = { projekte: [], absender: { name: '', strasse: '', ort: '', steuernummer: '', mobil: '', bank: '', iban: '', bic: '' }, kunden: [] };
+module.exports = { projekte: [{ id: 'frei', name: 'Freie Aufträge', art: 'freiberuflich' }], absender: { name: '', strasse: '', ort: '', steuernummer: '', mobil: '', bank: '', iban: '', bic: '' }, kunden: [] };
   },
   "./register": function (module, exports, require, __dirname, process, Buffer) {
 // Nummernregister und PDF-Auswertung. Regel Nr. 1: Keine Rechnungsnummer wird zweimal vergeben.

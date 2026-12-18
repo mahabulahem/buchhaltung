@@ -7,29 +7,52 @@
 :root {
   color-scheme: light dark;
   /* Rollen aus DESIGN.md (dunkel ist der Normalfall) */
-  --tiefe: light-dark(#f3f6f9, #070d16); --ebene: light-dark(#eaeff4, #0b1420);
-  --karte: light-dark(#ffffff, #101c2b); --karte-hell: light-dark(#ffffff, #16273a);
-  --feldrand: light-dark(#0c16204d, #ffffff38);
-  --gischt: light-dark(#087a6e, #37d6c3); --auf-gischt: light-dark(#ffffff, #04201c);
-  --signal-blau: light-dark(#2158b8, #6aa8ff); --bernstein: light-dark(#8f5400, #ffb454); --koralle: light-dark(#b93227, #ff7a7a);
+  --tiefe: #f3f6f9; --ebene: #eaeff4;
+  --karte: #ffffff; --karte-hell: #ffffff;
+  --feldrand: #0c16204d;
+  --gischt: #087a6e; --auf-gischt: #ffffff;
+  --signal-blau: #2158b8; --bernstein: #8f5400; --koralle: #b93227;
   /* Die Namen aus style.css zeigen auf dieselben Rollen. */
   --grund: var(--tiefe); --blatt: var(--karte); --seite: var(--ebene);
-  --tinte: light-dark(#0c1620, #eaf2f8); --leise: light-dark(#516273, #8ea3b5); --linie: light-dark(#d7e0e8, #ffffff14);
+  --tinte: #0c1620; --leise: #516273; --linie: #d7e0e8;
   --akzent: var(--gischt); --auf-akzent: var(--auf-gischt); --akzent-hauch: color-mix(in oklab, var(--gischt) 14%, transparent);
   --warn: var(--bernstein); --fehler: var(--koralle); --s1: var(--gischt); --s2: var(--bernstein);
   --kopf: Outfit, system-ui, sans-serif; --lauf: 'Work Sans', system-ui, sans-serif;
   --r-klein: 10px; --r-mittel: 14px; --r-gross: 22px; --r-rund: 999px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-blatt: cubic-bezier(0.32, 0.72, 0, 1);
-  --lichtkante: inset 0 1px 0 light-dark(#ffffff00, #ffffff12);
-  --schatten-karte: light-dark(0 1px 2px #0c16200f, 0 0 #0000), light-dark(0 10px 28px -16px #0c162033, 0 0 #0000);
-  --schwebe: 0 10px 30px -10px light-dark(#0c162040, #00000099);
+  --glanz: #ffffff;
+  --lichtkante: inset 0 1px 0 #ffffff00;
+  --schatten-karte: 0 1px 2px #0c16200f, 0 10px 28px -16px #0c162033;
+  --schwebe: 0 10px 30px -10px #0c162040;
+}
+/* Dunkel als eigene Regel: so versteht es auch ein älteres Safari. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tiefe: #070d16;
+    --ebene: #0b1420;
+    --karte: #101c2b;
+    --karte-hell: #16273a;
+    --feldrand: #ffffff38;
+    --gischt: #37d6c3;
+    --auf-gischt: #04201c;
+    --signal-blau: #6aa8ff;
+    --bernstein: #ffb454;
+    --koralle: #ff7a7a;
+    --tinte: #eaf2f8;
+    --leise: #8ea3b5;
+    --linie: #ffffff14;
+    --glanz: #12304a;
+    --lichtkante: inset 0 1px 0 #ffffff12;
+    --schatten-karte: 0 0 #0000, 0 0 #0000;
+    --schwebe: 0 10px 30px -10px #00000099;
+  }
 }
 
 /* ---------- Grundlagen ---------- */
 
 html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; background: var(--tiefe); }
 body { min-height: 100dvh; font: 15px/1.5 var(--lauf); -webkit-font-smoothing: antialiased; grid-template-columns: 226px minmax(0, 1fr);
-  background: radial-gradient(1200px 700px at 30% -10%, light-dark(#ffffff, #12304a) 0%, var(--tiefe) 60%) fixed; }
+  background: radial-gradient(1200px 700px at 30% -10%, var(--glanz) 0%, var(--tiefe) 60%) fixed; }
 ::selection { background: color-mix(in oklab, var(--gischt) 30%, transparent); }
 button, a, summary { touch-action: manipulation; }
 button, summary { -webkit-user-select: none; user-select: none; }

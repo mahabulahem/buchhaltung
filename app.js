@@ -3,6 +3,8 @@
 // 2) "Web.api": beantwortet die Anfragen der Oberfläche mit derselben Rechenlogik wie am Mac (logik.js).
 // Stufe 3: Zahlungsstatus und Nummernvergabe lassen sich ändern; alles andere ist noch gesperrt.
 (() => {
+  // Stand der Dateien (von web-bauen.js an die Adresse gehängt): damit holt der Browser nach jedem Hochladen die neuen Dateien.
+  const STAND = (document.currentScript?.src.split('?')[1] || '');
   const DATEN = '/daten', PDFS = '/pdfs', BELEGE = '/belege';
   const ONEDRIVE = { [DATEN]: CONFIG.ordner, [PDFS]: CONFIG.rechnungen, [BELEGE]: CONFIG.ausgaben };
   const DATEIEN = ['nummern', 'rechnungen', 'stammdaten', 'ausgaben', 'fahrten', 'angebote', 'vorlagen'].map(n => n + '.json');
@@ -381,7 +383,7 @@
       document.body.classList.remove('gesperrt');
       bewegung();
       frischHalten(geladen);
-      for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'editor.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js']) await skript(s);
+      for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'editor.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js']) await skript(STAND ? `${s}?${STAND}` : s);
     } catch (e) {
       document.body.classList.add('gesperrt');
       karte('Das hat nicht geklappt', e.message, [knopf('Erneut versuchen', () => location.reload(), 'haupt'), knopf('Neu anmelden', Auth.anmelden)]);
