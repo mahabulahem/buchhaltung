@@ -109,7 +109,34 @@ function statusZelle(e) {
       titel('Rechnungen');
       await zeigeRechnungen();
     }),
-    knopf('Mailtext', async () => mailtext(e)));
+    knopf('Mailtext', async () => mailtext(e)),
+    e.stornoVon || e.storniertDurch ? null : knopf('Korrigieren', async () => korrektur(e)),
+    e.korrekturen?.length ? el('div', { className: 'klein', textContent: `korrigiert am ${new Date(e.korrekturen.at(-1).am).toLocaleDateString('de-DE')}: ${e.korrekturen.at(-1).grund}` }) : null);
+}
+
+// Rechnung nach dem Ausstellen berichtigen. Die Nummer bleibt; der alte Stand und die alte PDF werden aufbewahrt.
+function korrektur(e) {
+  const mit = (name, f) => el('label', {}, name, f);
+  const auftraggeber = feld('Auftraggeber', e.auftraggeber), datum = feld('TT.MM.JJJJ', e.datum), betrag = feld('Betrag €', zahlText(e.betragCent));
+  const notiz = el('textarea', { rows: 2, value: e.notiz || '' }), grund = feld('z. B. Betrag laut Stundennachweis');
+  const datei = el('input', { type: 'file', accept: 'application/pdf' }), fehler = el('p', { className: 'warn' });
+  const speichern = el('button', { className: 'haupt', textContent: 'Korrektur speichern' });
+  speichern.onclick = async () => {
+    speichern.disabled = true; fehler.textContent = '';
+    try {
+      await api('/api/korrektur', { nummer: e.nummer, auftraggeber: auftraggeber.value, datum: datum.value, betragCent: centAus(betrag.value), notiz: notiz.value, grund: grund.value,
+        ...(datei.files[0] ? { pdf: await dateiLesen(datei.files[0]) } : {}) });
+      box.remove();
+      await zeigeNummern();
+    } catch (x) { fehler.textContent = x.message; speichern.disabled = false; }
+  };
+  const box = el('dialog', { className: 'box', style: 'width:min(560px,90vw)' }, el('b', { textContent: `Rechnung ${e.nummer} korrigieren` }),
+    el('p', { className: 'klein', textContent: 'Die Nummer bleibt gleich. Der bisherige Stand wird aufbewahrt, eine ersetzte PDF bleibt mit „ALT“ vor dem Namen im Ordner.' }),
+    el('form', { onsubmit: x => x.preventDefault() }, mit('Auftraggeber', auftraggeber), mit('Rechnungsdatum', datum), mit('Betrag €', betrag), mit('Notiz', notiz),
+      mit('Neue PDF (optional)', datei), mit('Grund der Korrektur', grund)),
+    fehler, speichern, ' ', el('button', { textContent: 'Abbrechen', onclick: () => box.remove() }));
+  document.body.append(box);
+  box.showModal();
 }
 
 // Nur ein Entwurf zum Kopieren. Das Programm versendet nichts.

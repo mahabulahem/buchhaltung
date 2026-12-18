@@ -172,6 +172,40 @@ function statusSetzen(ordner, angaben) {
   speichern(ordner, r);
 }
 
+// Korrektur nach dem Ausstellen. Die Nummer bleibt immer dieselbe; der Stand davor wird im Eintrag aufbewahrt (korrekturen),
+// und eine ersetzte PDF bleibt im selben Ordner liegen, mit "ALT " vor dem Namen.
+function korrigieren(ordner, pdfOrdner, angaben) {
+  const r = geladen(ordner);
+  const e = r.nummern[Number(angaben.nummer)];
+  if (!e || e.status === 'begründet') throw fehler('Zu dieser Nummer gibt es keine Rechnung.');
+  const grund = String(angaben.grund || '').trim(), auftraggeber = String(angaben.auftraggeber || '').trim(), datum = String(angaben.datum || '').trim();
+  if (!grund) throw fehler('Bitte kurz angeben, warum korrigiert wird.');
+  if (!auftraggeber) throw fehler('Bitte den Auftraggeber angeben.');
+  if (!istDatum(datum)) throw fehler('Datum bitte als TT.MM.JJJJ angeben.');
+  if (!Number.isInteger(angaben.betragCent) || angaben.betragCent < 0) throw fehler('Bitte den Betrag angeben.');
+  const vorher = { auftraggeber: e.auftraggeber, datum: e.datum, betragCent: e.betragCent, notiz: e.notiz, dateien: [...e.dateien] };
+  let dateien = e.dateien;
+  if (angaben.pdf) {
+    const inhalt = Buffer.from(String(angaben.pdf.base64 || ''), 'base64');
+    if (inhalt.subarray(0, 5).toString() !== '%PDF-') throw fehler('Die neue Datei ist keine PDF.');
+    if (!fs.existsSync(pdfOrdner)) throw fehler(`Rechnungsordner nicht gefunden: ${pdfOrdner}`);
+    const bisher = e.dateien.find(d => fs.existsSync(path.join(pdfOrdner, d)));
+    const ziel = path.join(pdfOrdner, bisher || `Rechnung Nr. ${e.nummer} (korrigiert).pdf`);
+    if (bisher) {
+      let alt = path.join(path.dirname(ziel), 'ALT ' + path.basename(ziel));
+      for (let i = 2; fs.existsSync(alt); i++) alt = path.join(path.dirname(ziel), `ALT ${i} ${path.basename(ziel)}`);
+      fs.renameSync(ziel, alt);
+      vorher.dateien = [path.relative(pdfOrdner, alt)];
+    }
+    fs.writeFileSync(ziel, inhalt, { flag: 'wx' });   // überschreibt nie
+    dateien = [path.relative(pdfOrdner, ziel)];
+  }
+  Object.assign(e, { auftraggeber, datum, betragCent: angaben.betragCent, notiz: String(angaben.notiz || '').trim(), dateien });
+  (e.korrekturen ||= []).push({ am: new Date().toISOString(), grund, vorher });
+  speichern(ordner, r);
+  return e;
+}
+
 function stornoVermerken(ordner, original, storno) {
   const r = geladen(ordner);
   r.nummern[original].storniertDurch = storno;
@@ -179,7 +213,7 @@ function stornoVermerken(ordner, original, storno) {
   speichern(ordner, r);
 }
 
-module.exports = { istDatum, statusSetzen, stornoVermerken, fehler, speichern, auswerten, laden, importieren, vergeben, lueckeKlaeren, luecken, naechste, konflikte };
+module.exports = { istDatum, korrigieren, statusSetzen, stornoVermerken, fehler, speichern, auswerten, laden, importieren, vergeben, lueckeKlaeren, luecken, naechste, konflikte };
 
   },
   "./rechnungen": function (module, exports, require, __dirname, process, Buffer) {
