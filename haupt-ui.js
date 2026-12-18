@@ -17,7 +17,20 @@ const centAus = s => {
   return Math.round(Number(n) * 100);
 };
 const zahlText = c => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
-const pdfLink = d => el('a', { href: '/pdf?datei=' + encodeURIComponent(d), target: '_blank', textContent: d });
+const pdfAdresse = d => Web.pdfAdresse('/pdf?datei=' + encodeURIComponent(d));
+const pdfLink = d => el('span', {}, el('a', { href: '/pdf?datei=' + encodeURIComponent(d), target: '_blank', textContent: d }), ' ',
+  el('button', { type: 'button', className: 'mini', textContent: 'Vorschau', onclick: () => pdfVorschau(d) }));
+// PDF im Programm ansehen, bevor man sie herunterlädt.
+function pdfVorschau(d) {
+  const name = d.split('/').pop();
+  const rahmen = el('iframe', { title: 'Vorschau ' + name, style: 'width:100%;height:72vh;border:0;border-radius:6px;background:#fff' });
+  const holen = el('a', { textContent: 'Herunterladen', download: name }), fehler = el('p', { className: 'warn' });
+  const box = el('dialog', { className: 'box', style: 'width:min(920px,94vw)' }, el('b', { textContent: name }), rahmen, fehler,
+    el('p', {}, holen, ' ', el('button', { type: 'button', textContent: 'Schließen', onclick: () => box.remove() })));
+  document.body.append(box);
+  box.showModal();
+  pdfAdresse(d).then(a => { rahmen.src = a; holen.href = a; }).catch(e => { fehler.textContent = e.message; });
+}
 const feld = (platz, wert = '') => el('input', { type: 'text', placeholder: platz, value: wert, ariaLabel: platz });
 const meldung = document.getElementById('meldung');
 const inhalt = document.getElementById('inhalt');

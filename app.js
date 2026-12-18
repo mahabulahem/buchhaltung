@@ -284,6 +284,16 @@
     }
   }
 
+  // Adresse einer Rechnungs-PDF für die Vorschau im Programm: die Datei kommt aus dem OneDrive und bleibt nur im Arbeitsspeicher.
+  async function pdfAdresse(pfad) {
+    const datei = new URL(pfad, location.origin).searchParams.get('datei');
+    const link = await OneDrive.downloadUrl(`${ONEDRIVE[PDFS]}/${sicher(datei)}`);
+    if (!link) throw fuerNutzer('Datei nicht gefunden im OneDrive: ' + datei);
+    const antwort = await fetch(link);
+    if (!antwort.ok) throw fuerNutzer('Die Datei ließ sich nicht laden. Bitte noch einmal versuchen.');
+    return URL.createObjectURL(new Blob([await antwort.arrayBuffer()], { type: 'application/pdf' }));
+  }
+
   const melden = e => { const m = document.getElementById('meldung'); m.textContent = e.message; scrollTo(0, 0); };
 
   // Links der Oberfläche wie "/pdf?datei=…" zeigen am Mac auf den Server; hier werden sie abgefangen.
@@ -304,7 +314,7 @@
   }
 
   window.Web = {
-    api, vorschau,
+    api, vorschau, pdfAdresse,
     zeichen: pfad => zeichen(pfad),
     oeffnen: pfad => { try { return Promise.resolve(oeffnen(pfad)).catch(melden); } catch (e) { melden(e); } },
     holen: async () => { throw spaeter(); },
