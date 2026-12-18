@@ -1,87 +1,161 @@
-/* Web-Version: Feinschliff, Bewegung und iPhone-Anpassung.
-   Die Grundlage (Farben, Abstände, Formen) kommt aus style.css des Mac-Programms und bleibt unverändert. */
+/* Web-Version: Erscheinungsbild „Tiefsee“ nach DESIGN.md.
+   Jede Farbe, Größe und Rundung hier steht in DESIGN.md. style.css (Mac-Programm) bleibt unverändert und liefert das Gerüst. */
+
+@font-face { font-family: Outfit; src: url(outfit.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Work Sans'; src: url(work-sans.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
 
 :root {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --radius: 14px;
-  --schatten: 0 1px 2px light-dark(#1b1f190d, #0000004d), 0 10px 28px -16px light-dark(#1b1f1933, #000000b3);
-  --schatten-hoch: 0 2px 6px light-dark(#1b1f1914, #00000066), 0 28px 70px -24px light-dark(#1b1f1959, #000000d9);
-  --gefahr-hauch: color-mix(in oklab, var(--fehler) 11%, var(--blatt));
+  color-scheme: light dark;
+  /* Rollen aus DESIGN.md (dunkel ist der Normalfall) */
+  --tiefe: light-dark(#f3f6f9, #070d16); --ebene: light-dark(#eaeff4, #0b1420);
+  --karte: light-dark(#ffffff, #101c2b); --karte-hell: light-dark(#ffffff, #16273a);
+  --feldrand: light-dark(#0c16204d, #ffffff38);
+  --gischt: light-dark(#087a6e, #37d6c3); --auf-gischt: light-dark(#ffffff, #04201c);
+  --signal-blau: light-dark(#2158b8, #6aa8ff); --bernstein: light-dark(#8f5400, #ffb454); --koralle: light-dark(#b93227, #ff7a7a);
+  /* Die Namen aus style.css zeigen auf dieselben Rollen. */
+  --grund: var(--tiefe); --blatt: var(--karte); --seite: var(--ebene);
+  --tinte: light-dark(#0c1620, #eaf2f8); --leise: light-dark(#516273, #8ea3b5); --linie: light-dark(#d7e0e8, #ffffff14);
+  --akzent: var(--gischt); --auf-akzent: var(--auf-gischt); --akzent-hauch: color-mix(in oklab, var(--gischt) 14%, transparent);
+  --warn: var(--bernstein); --fehler: var(--koralle); --s1: var(--gischt); --s2: var(--bernstein);
+  --kopf: Outfit, system-ui, sans-serif; --lauf: 'Work Sans', system-ui, sans-serif;
+  --r-klein: 10px; --r-mittel: 14px; --r-gross: 22px; --r-rund: 999px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-blatt: cubic-bezier(0.32, 0.72, 0, 1);
+  --lichtkante: inset 0 1px 0 light-dark(#ffffff00, #ffffff12);
+  --schatten-karte: light-dark(0 1px 2px #0c16200f, 0 0 #0000), light-dark(0 10px 28px -16px #0c162033, 0 0 #0000);
+  --schwebe: 0 10px 30px -10px light-dark(#0c162040, #00000099);
 }
 
-/* ---------- Grundlagen für Telefon und Browser ---------- */
+/* ---------- Grundlagen ---------- */
 
-html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
-body { min-height: 100dvh; -webkit-font-smoothing: antialiased; }
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; background: var(--tiefe); }
+body { min-height: 100dvh; font: 15px/1.5 var(--lauf); -webkit-font-smoothing: antialiased; grid-template-columns: 226px minmax(0, 1fr);
+  background: radial-gradient(1200px 700px at 30% -10%, light-dark(#ffffff, #12304a) 0%, var(--tiefe) 60%) fixed; }
+::selection { background: color-mix(in oklab, var(--gischt) 30%, transparent); }
 button, a, summary { touch-action: manipulation; }
 button, summary { -webkit-user-select: none; user-select: none; }
-h1, h2 { text-wrap: balance; }
-td, .kennzahlen strong, .gross { font-variant-numeric: tabular-nums; }
-a { text-decoration-thickness: 1px; transition: color 150ms ease; }
+button svg { pointer-events: none; }
+main button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+h1, h2, .gross, .kennzahlen strong, .betrag { font-family: var(--kopf); }
+h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin-bottom: 16px; text-wrap: balance; }
+h2 { font-size: 17px; font-weight: 600; line-height: 1.3; margin: 24px 0 12px; }
+td, .kennzahlen strong, .gross, .betrag { font-variant-numeric: tabular-nums; }
+a { color: var(--signal-blau); text-decoration-thickness: 1px; }
+.klein, label { font-size: 13px; }
+label { font-weight: 500; gap: 6px; }
+label > * { font-size: 15px; font-weight: 400; }
+.gross { font-size: 56px; font-weight: 600; letter-spacing: -.03em; line-height: 1.05; }
 
 /* ---------- Seitenleiste ---------- */
 
-aside > b { display: flex; align-items: center; gap: 10px; font-size: 15.5px; letter-spacing: -.01em; padding: 2px 10px 6px; }
-aside > b::before { content: ''; width: 26px; height: 26px; border-radius: 7px; background: url(icon.png) center / cover; box-shadow: 0 1px 3px #0003; flex: none; }
-nav button { transition: background-color 150ms ease, color 150ms ease, transform 120ms var(--ease-out); }
+aside { background: color-mix(in oklab, var(--ebene) 70%, transparent); border-right: 1px solid var(--linie); padding: 22px 14px; gap: 14px; }
+aside > b { display: flex; align-items: center; gap: 10px; font: 600 17px var(--kopf); padding: 0 10px 6px; }
+aside > b::before { content: ''; width: 28px; height: 28px; border-radius: 8px; background: url(icon.png) center / cover; flex: none; }
+nav { gap: 4px; }
+nav button { height: 40px; padding: 0 12px; border-radius: var(--r-klein); color: var(--leise); font-size: 14.5px; transition: background-color 150ms ease, color 150ms ease, transform 120ms var(--ease-out); }
 nav button:active { transform: scale(.98); }
-nav button.aktiv { box-shadow: 0 1px 2px #0002, inset 0 1px 0 #ffffff24; }
-
+nav button.aktiv { color: var(--tinte); font-weight: 500; background: linear-gradient(90deg, color-mix(in oklab, var(--gischt) 15%, transparent), color-mix(in oklab, var(--gischt) 3%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gischt) 20%, transparent); }
 .webknoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
-aside .webknoepfe button { display: inline-flex; align-items: center; gap: 7px; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 9px; color: var(--leise); font-size: 13px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, transform 120ms var(--ease-out); }
+aside .webknoepfe button { display: inline-flex; align-items: center; gap: 7px; background: none; border: 0; border-radius: var(--r-klein); padding: 8px 10px; color: var(--leise); font-size: 13px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, transform 120ms var(--ease-out); }
 aside .webknoepfe button:active { transform: scale(.97); }
-aside .webknoepfe svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+aside .webknoepfe svg, .zeichen { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-/* ---------- Inhalt ---------- */
+/* ---------- Bausteine ---------- */
 
-h1 { font-size: 26px; letter-spacing: -.02em; margin-bottom: 14px; }
-.box, .kennzahlen { border-radius: var(--radius); box-shadow: var(--schatten); }
+.blattwerk { padding: 28px 34px 60px; }
+.box, .kennzahlen, .karte { background: linear-gradient(180deg, color-mix(in oklab, var(--karte-hell) 80%, transparent), color-mix(in oklab, var(--karte) 80%, transparent)); border: 1px solid var(--linie); border-radius: var(--r-gross); box-shadow: var(--lichtkante), var(--schatten-karte); }
+.box, .karte { padding: 22px 24px; }
+.karte > h2:first-child { margin-top: 0; }
 .kennzahlen { overflow: hidden; }
-.kennzahlen > div { box-shadow: -1px -1px 0 var(--linie); padding: 16px 20px; gap: 1px; }
-.kennzahlen strong { font-size: 24px; letter-spacing: -.02em; }
+main button.aufgabe { display: block; height: auto; min-height: 44px; padding: 10px 16px; border-radius: var(--r-mittel); white-space: normal; overflow-wrap: anywhere; }
+.kennzahlen > div { box-shadow: -1px -1px 0 var(--linie); padding: 18px 22px; }
+.kennzahlen strong { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
 
-/* Tabellen als ruhige Karte mit runden Ecken. */
-main > table, .box table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--linie); border-radius: var(--radius); overflow: hidden; }
-main > table { box-shadow: var(--schatten); }
-tr:first-child th { background: color-mix(in oklab, var(--seite) 55%, var(--blatt)); letter-spacing: .01em; }
-tr:last-child td { border-bottom: 0; }
-td { transition: background-color 120ms ease; }
-td > button + button, td > a + button, td > button + a { margin-left: 6px; }
+input, select, textarea { min-height: 46px; border-radius: var(--r-mittel); background: var(--ebene); border: 1px solid var(--feldrand); padding: 10px 14px; transition: border-color 150ms ease, box-shadow 150ms ease; }
+input[type=checkbox], input[type=radio] { min-height: 0; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--gischt); box-shadow: 0 0 0 3px color-mix(in oklab, var(--gischt) 22%, transparent); }
+::placeholder { color: var(--leise); opacity: .7; }
 
-main button, dialog button { transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease-out), filter 150ms ease; }
+main button, dialog button, .knopf { min-height: 40px; padding: 0 18px; border-radius: var(--r-rund); border: 0; background: var(--karte-hell); color: var(--tinte); box-shadow: inset 0 0 0 1px var(--linie); font: 600 14.5px var(--lauf); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease-out), filter 150ms ease; }
 main button:active, dialog button:active { transform: scale(.97); }
-main button.haupt { box-shadow: 0 1px 2px #0002, inset 0 1px 0 #ffffff24; }
-input, select, textarea { transition: border-color 150ms ease, box-shadow 150ms ease; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--akzent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--akzent) 22%, transparent); }
-.marke { font-variant-numeric: tabular-nums; }
+main button.haupt, dialog button.haupt { background: var(--gischt); color: var(--auf-gischt); box-shadow: none; font-weight: 650; }
+main button.still { background: none; box-shadow: none; color: var(--leise); padding: 0 10px; }
+main button:hover, dialog button:hover { background: var(--karte-hell); border: 0; }
+button:disabled { opacity: .45; }
+:focus-visible { outline: 2px solid var(--gischt); outline-offset: 2px; }
+.mini { min-height: 32px; padding: 0 12px; font-size: 13px; }
 
-/* Hinweis der Web-Version: eine ruhige Zeile statt eines gelben Kastens. */
-.webleiste { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; padding: 5px 12px 5px 9px; border-radius: 99px; background: var(--akzent-hauch); color: var(--tinte); font-size: 12.5px; }
-.webleiste svg { width: 15px; height: 15px; fill: none; stroke: var(--akzent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.webleiste time { color: var(--leise); }
-.webhinweis { margin: -6px 0 16px; color: var(--warn); font-size: 13px; max-width: 70ch; }
+main > table, .box table { border-collapse: separate; border-spacing: 0; background: none; border: 1px solid var(--linie); border-radius: var(--r-gross); overflow: hidden; box-shadow: var(--lichtkante), var(--schatten-karte); }
+main > table { background: linear-gradient(180deg, color-mix(in oklab, var(--karte-hell) 80%, transparent), color-mix(in oklab, var(--karte) 80%, transparent)); }
+th { font-size: 13px; font-weight: 500; padding: 14px 14px 10px; }
+td { padding: 14px; transition: background-color 120ms ease; }
+tr:last-child td { border-bottom: 0; }
+tr:not(:first-child):hover td { background: color-mix(in oklab, var(--tinte) 4%, transparent); }
+td > button + button, td > a + button, td > button + a { margin-left: 6px; }
+.marke { border-radius: var(--r-rund); padding: 3px 10px; font-size: 13px; font-weight: 500; background: color-mix(in oklab, var(--gischt) 10%, transparent); color: var(--gischt); }
+.marke.spaet { border: 0; background: color-mix(in oklab, var(--bernstein) 10%, transparent); color: var(--bernstein); }
+dialog.box { background: var(--karte-hell); box-shadow: var(--schwebe); }
+.ablage { border-radius: var(--r-gross); background: none; }
+.balken { border-radius: var(--r-rund); background: color-mix(in oklab, var(--tinte) 8%, transparent); }
+.balken i { border-radius: var(--r-rund); background: linear-gradient(90deg, var(--gischt), var(--bernstein)); }
+.diagramm text { font-family: var(--lauf); font-size: 12px; }
 
-.fehler:not(:empty) { background: var(--gefahr-hauch); border: 1px solid color-mix(in oklab, var(--fehler) 35%, transparent); border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-weight: 500; animation: rein 220ms var(--ease-out) both; }
+.webleiste { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; padding: 5px 12px 5px 9px; border-radius: var(--r-rund); background: color-mix(in oklab, var(--tinte) 6%, transparent); color: var(--leise); font-size: 13px; }
+.webleiste svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.webhinweis { margin: -6px 0 16px; color: var(--bernstein); font-size: 13px; max-width: 70ch; }
+.fehler:not(:empty) { background: color-mix(in oklab, var(--koralle) 10%, transparent); border: 1px solid color-mix(in oklab, var(--koralle) 35%, transparent); border-radius: var(--r-mittel); padding: 10px 14px; margin: 0 0 16px; font-weight: 500; animation: rein 220ms var(--ease-out) both; }
 
 /* ---------- Anmeldung und Laden ---------- */
 
-body.gesperrt { display: grid; grid-template-columns: 1fr; place-items: center; padding: 24px 18px; }
+body.gesperrt { display: grid; grid-template-columns: 1fr; place-items: center; padding: 24px 20px; }
 body.gesperrt aside, body.gesperrt #titel { display: none; }
 body.gesperrt .blattwerk { padding: 0; max-width: 400px; }
-.anmeldung { background: var(--blatt); border: 1px solid var(--linie); border-radius: 20px; box-shadow: var(--schatten-hoch); padding: 34px 30px 28px; text-align: center; animation: rein 420ms var(--ease-out) both; }
-.anmeldung img { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 6px 18px -6px #0006; }
-.anmeldung h2 { font-size: 22px; letter-spacing: -.02em; margin: 16px 0 6px; }
+.anmeldung { background: linear-gradient(180deg, var(--karte-hell), var(--karte)); border: 1px solid var(--linie); border-radius: var(--r-gross); box-shadow: var(--lichtkante), var(--schwebe); padding: 32px 28px 24px; text-align: center; animation: rein 420ms var(--ease-out) both; }
+.anmeldung img { width: 64px; height: 64px; border-radius: 16px; }
+.anmeldung h2 { font-size: 28px; letter-spacing: -.02em; margin: 16px 0 6px; }
 .anmeldung p { margin: 0 auto; color: var(--leise); max-width: 32ch; }
-.anmeldung .webknoepfe { justify-content: center; margin-top: 22px; }
-.anmeldung button { flex: 1 1 100%; padding: 11px 16px; border-radius: 11px; font-size: 15px; }
-.anmeldung button + button { flex: 0 1 auto; padding: 8px 14px; font-size: 13.5px; }
-.anmeldung small { display: block; margin-top: 18px; color: var(--leise); font-size: 12px; }
-
-/* Platzhalter, solange die Daten aus dem OneDrive kommen. */
-.skelett { display: grid; gap: 10px; margin-top: 22px; }
-.skelett i { height: 12px; border-radius: 99px; background: linear-gradient(90deg, var(--linie) 25%, color-mix(in oklab, var(--linie) 45%, var(--blatt)) 50%, var(--linie) 75%) 0 0 / 200% 100%; animation: schimmer 1.3s linear infinite; }
+.anmeldung .webknoepfe { justify-content: center; margin-top: 24px; }
+.anmeldung button { flex: 1 1 100%; min-height: 46px; font-size: 15px; }
+.anmeldung button + button { flex: 0 1 auto; min-height: 40px; }
+.anmeldung small { display: block; margin-top: 20px; color: var(--leise); font-size: 12px; }
+.skelett { display: grid; gap: 10px; margin-top: 24px; }
+.skelett i { height: 12px; border-radius: 99px; background: linear-gradient(90deg, var(--linie) 25%, color-mix(in oklab, var(--tinte) 14%, transparent) 50%, var(--linie) 75%) 0 0 / 200% 100%; animation: schimmer 1.3s linear infinite; }
 .skelett i:nth-child(2) { width: 82%; } .skelett i:nth-child(3) { width: 64%; }
+
+/* ---------- Rechnung schreiben (editor.js) ---------- */
+
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 20px; align-items: start; }
+.editor-kopf { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: -8px; }
+.editor-kopf .zurueck { padding: 0 10px 0 4px; }
+.editor-links { display: grid; gap: 20px; min-width: 0; }
+.editor-felder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.editor-felder > label:first-child { grid-column: 1 / -1; }
+.editor-rechts { display: grid; gap: 16px; position: sticky; top: 20px; }
+.summe .gross { font-size: 44px; margin: 4px 0; }
+.summe .leise { color: var(--leise); font-size: 13px; }
+.summe button { width: 100%; margin-top: 8px; }
+.summe button.haupt { min-height: 46px; margin-top: 16px; font-size: 15px; }
+.pos { display: grid; grid-template-columns: 124px minmax(0, 1fr) 110px 40px; gap: 8px 10px; align-items: start; padding: 14px 0; border-top: 1px solid var(--linie); }
+.pos:first-child { border-top: 0; padding-top: 0; }
+.pos input, .pos select, .pos textarea { min-height: 42px; padding: 9px 12px; font-size: 14.5px; }
+.pos textarea { resize: none; field-sizing: content; min-height: 42px; }
+.pos .betrag { font-size: 17px; font-weight: 600; text-align: right; line-height: 42px; }
+.pos .weg { min-height: 40px; width: 40px; padding: 0; }
+.pos .zweite { grid-column: 2 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.pos .zweite label { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 8px; min-height: 38px; padding: 0 4px 0 12px; border-radius: var(--r-mittel); background: var(--ebene); border: 1px solid var(--feldrand); color: var(--leise); }
+.pos .zweite label:focus-within { border-color: var(--gischt); box-shadow: 0 0 0 3px color-mix(in oklab, var(--gischt) 22%, transparent); }
+.pos .zweite input, .pos .zweite select { min-height: 36px; border: 0; background: none; box-shadow: none; padding: 0 8px 0 0; width: 74px; min-width: 0; }
+.pos .zweite .jc input { width: 110px; } .pos .zweite select { width: auto; padding-right: 4px; }
+.pos-kurz { display: none; }
+.editor-mehr { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.editor details > summary { cursor: pointer; color: var(--leise); padding: 6px; list-style-position: inside; }
+.editor details > summary b { color: var(--tinte); font-weight: 500; }
+.editor details .editor-felder { margin-top: 12px; }
+.vorschau-kopf { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.vorschau-kopf h2 { margin: 0; }
+.vorschau-rahmen { position: relative; aspect-ratio: 210 / 297; overflow: hidden; border-radius: 6px; background: #fff; }
+.vorschau-rahmen iframe { position: absolute; inset: 0 auto auto 0; width: 794px; height: 1123px; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
+.editor-leiste { display: none; }
 
 /* ---------- Bewegung ---------- */
 
@@ -91,77 +165,97 @@ body.gesperrt .blattwerk { padding: 0; max-width: 400px; }
 @keyframes wachsen { from { transform: scaleY(0); } }
 @keyframes fuellen { from { transform: scaleX(0); } }
 @keyframes auf { from { opacity: 0; transform: translateY(10px) scale(.97); } }
-
-/* Seitenwechsel: der neue Inhalt kommt kurz von unten, gestaffelt. */
-#inhalt.wechsel > * { animation: rein 260ms var(--ease-out) both; }
+#inhalt.wechsel > * { animation: rein 240ms var(--ease-out) both; }
 #inhalt.wechsel > :nth-child(2) { animation-delay: 35ms; }
 #inhalt.wechsel > :nth-child(3) { animation-delay: 70ms; }
-#inhalt.wechsel > :nth-child(4) { animation-delay: 105ms; }
-#inhalt.wechsel > :nth-child(n+5) { animation-delay: 140ms; }
+#inhalt.wechsel > :nth-child(n+4) { animation-delay: 105ms; }
 #titel.wechsel { animation: blende 200ms ease both; }
-
-/* Übersicht: die Säulen wachsen einmal aus der Grundlinie, Monat für Monat. */
-.diagramm .s1, .diagramm .s2 { transform-box: fill-box; transform-origin: bottom; animation: wachsen 620ms var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 28ms); }
+.pos.neu { animation: rein 220ms var(--ease-out) both; }
+.diagramm .s1, .diagramm .s2 { transform-box: fill-box; transform-origin: bottom; animation: wachsen 600ms var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 28ms); }
 .diagramm .monat:nth-of-type(1) { --i: 0; } .diagramm .monat:nth-of-type(2) { --i: 1; } .diagramm .monat:nth-of-type(3) { --i: 2; }
 .diagramm .monat:nth-of-type(4) { --i: 3; } .diagramm .monat:nth-of-type(5) { --i: 4; } .diagramm .monat:nth-of-type(6) { --i: 5; }
 .diagramm .monat:nth-of-type(7) { --i: 6; } .diagramm .monat:nth-of-type(8) { --i: 7; } .diagramm .monat:nth-of-type(9) { --i: 8; }
 .diagramm .monat:nth-of-type(10) { --i: 9; } .diagramm .monat:nth-of-type(11) { --i: 10; } .diagramm .monat:nth-of-type(12) { --i: 11; }
-.diagramm .flaeche { transition: opacity 150ms ease; }
-.balken i { transform-origin: left; animation: fuellen 700ms var(--ease-out) 200ms both; }
-
-dialog[open] { animation: auf 240ms var(--ease-out) both; }
-dialog[open]::backdrop { animation: blende 240ms ease both; backdrop-filter: blur(3px); }
+.balken i { transform-origin: left; animation: fuellen 600ms var(--ease-out) 200ms both; }
+dialog[open] { animation: auf 320ms var(--ease-blatt) both; }
+dialog[open]::backdrop { animation: blende 240ms ease both; }
 details[open] > summary ~ * { animation: rein 220ms var(--ease-out) both; }
 
 @media (hover: hover) and (pointer: fine) {
-  aside .webknoepfe button:hover { background: var(--linie); color: var(--tinte); }
-  main button:not(:disabled):hover, dialog button:not(:disabled):hover { box-shadow: 0 2px 8px -3px light-dark(#1b1f1940, #000c); }
-  .aufgabe:hover { transform: translateX(2px); }
+  nav button:hover { background: color-mix(in oklab, var(--tinte) 6%, transparent); }
+  nav button.aktiv:hover { background: linear-gradient(90deg, color-mix(in oklab, var(--gischt) 18%, transparent), color-mix(in oklab, var(--gischt) 5%, transparent)); }
+  aside .webknoepfe button:hover { background: color-mix(in oklab, var(--tinte) 6%, transparent); color: var(--tinte); }
+  main button:not(:disabled):hover, dialog button:not(:disabled):hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gischt) 40%, transparent); }
+  main button.haupt:not(:disabled):hover { box-shadow: none; filter: brightness(1.06); }
+  main button.still:not(:disabled):hover { box-shadow: none; color: var(--tinte); }
 }
 
-/* ---------- iPhone ---------- */
+/* ---------- Telefon ---------- */
 
 @media (max-width: 820px) {
-  body { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  body { display: block; font-size: 16px; padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
   body.gesperrt { padding-bottom: 24px; }
-  aside { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 10px; border-right: 0; border-bottom: 1px solid var(--linie); background: none; overflow: visible; }
-  /* Der Milchglas-Grund liegt auf einer eigenen Ebene: ein Filter auf der Leiste selbst würde die Reiter unten an ihr festhalten. */
-  aside::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in oklab, var(--seite) 86%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+  body.editor-offen { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  aside { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; height: auto; padding: calc(8px + env(safe-area-inset-top, 0px)) 20px 10px; border-right: 0; border-bottom: 1px solid var(--linie); background: none; overflow: visible; }
+  /* Milchglas auf eigener Ebene: ein Filter auf der Leiste selbst würde die Reiter unten an ihr festhalten. */
+  aside::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in oklab, var(--ebene) 70%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); }
   aside > b { padding: 0; }
   aside label { grid-column: 1 / -1; margin: 0; flex-direction: row; align-items: center; gap: 10px; }
-  aside label select { padding: 6px 10px; }
+  aside label select { min-height: 40px; padding: 6px 12px; }
   aside .webknoepfe { grid-column: 2; grid-row: 1; flex-wrap: nowrap; }
-  aside .webknoepfe button { padding: 8px; }
+  aside .webknoepfe button { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; }
   aside .webknoepfe button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  aside .webknoepfe svg { width: 19px; height: 19px; }
-
-  /* Die Reiter liegen unten in Daumenreichweite und lassen sich seitlich schieben. */
   nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; flex-direction: row; flex-wrap: nowrap; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
     padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px));
-    background: color-mix(in oklab, var(--seite) 84%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--linie); }
+    background: color-mix(in oklab, var(--karte-hell) 60%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); border-top: 1px solid var(--linie); }
   nav::-webkit-scrollbar { display: none; }
-  nav button { flex: 0 0 auto; flex-direction: column; gap: 3px; min-width: 74px; padding: 7px 8px 6px; font-size: 10.5px; line-height: 1.2; text-align: center; color: var(--leise); scroll-snap-align: center; white-space: nowrap; }
+  nav button { flex: 0 0 auto; flex-direction: column; justify-content: center; gap: 3px; min-width: 74px; height: 54px; padding: 0 8px; font-size: 12px; line-height: 1.2; text-align: center; scroll-snap-align: center; white-space: nowrap; }
   nav svg { width: 22px; height: 22px; }
-  nav button:hover { background: none; }
-  nav button.aktiv { background: var(--akzent-hauch); color: var(--akzent); box-shadow: none; }
+  nav button.aktiv { color: var(--gischt); background: none; box-shadow: none; }
+  body.editor-offen nav { display: none; }
 
-  h1 { font-size: 23px; }
-  .webleiste { border-radius: 12px; padding: 7px 12px 7px 10px; }
-  .blattwerk { padding: 16px 14px 28px; }
+  h1 { font-size: 26px; }
+  .blattwerk { padding: 16px 20px 28px; }
+  .gross { font-size: 44px; }
   .kennzahlen { grid-template-columns: 1fr 1fr; }
-  .kennzahlen > div { padding: 13px 14px; }
-  .kennzahlen strong { font-size: 20px; }
-  .box { padding: 16px; }
-  main button, dialog button { padding: 9px 14px; }
-  .mini { padding: 5px 10px; font-size: 12.5px; }
-  main > table, .box table { display: block; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
-  th, td { padding: 10px 11px; }
-  td:first-child, th:first-child { padding-left: 14px; }
+  .spalten { grid-template-columns: minmax(0, 1fr); }
+  .kennzahlen > div { padding: 14px 16px; } .kennzahlen strong { font-size: 21px; }
+  .box, .karte { padding: 18px; }
+  input, select, textarea { font-size: 16px; }
+  main button, dialog button { min-height: 44px; }
+  .mini { min-height: 36px; }
+  main > table, .box table, main table { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
   dialog.box { width: calc(100vw - 24px) !important; max-height: calc(100dvh - 40px); }
+
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .editor-rechts { position: static; }
+  .editor-rechts .summe { display: none; }
+  .editor-felder { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pos { grid-template-columns: minmax(0, 1fr) 44px; }
+  .pos > .datum { grid-column: 1 / -1; order: 2; }
+  .pos > .leistung { order: 0; }
+  .pos > .betrag { display: none; }
+  .pos > .weg { order: 1; min-height: 44px; width: 44px; }
+  .pos .zweite { grid-column: 1 / -1; order: 3; display: grid; grid-template-columns: 1fr 1fr; }
+  .pos .zweite label { min-height: 44px; min-width: 0; } .pos .zweite input, .pos .zweite .jc input { width: 100%; flex: 1; } .pos .zweite select { flex: 1; min-width: 0; }
+  .pos > .datum { max-width: calc(50% - 4px); }
+  body.editor-offen .webleiste { display: none; }
+  .webleiste { border-radius: var(--r-mittel); }
+  .editor-kopf { margin-top: 0; gap: 8px; }
+  .editor-kopf .zurueck { flex: 1 0 100%; justify-content: flex-start; min-height: 44px; }
+  .editor-kopf .editor-mehr { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .editor-kopf .editor-mehr button { min-height: 44px; padding: 0 8px; box-shadow: inset 0 0 0 1px var(--linie); } .pos .zweite input, .pos .zweite select { font-size: 16px; }
+  .pos-kurz { display: flex; justify-content: space-between; gap: 12px; grid-column: 1 / -1; order: 4; color: var(--leise); font-size: 13px; }
+  .pos-kurz b { font: 600 17px var(--kopf); color: var(--tinte); font-variant-numeric: tabular-nums; }
+  .editor-leiste { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: fixed; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 6; padding: 10px 10px 10px 20px; border-radius: 28px;
+    background: color-mix(in oklab, var(--karte-hell) 70%, transparent); border: 1px solid var(--linie); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: var(--schwebe); }
+  .editor-leiste small { display: block; color: var(--leise); font-size: 13px; }
+  .editor-leiste b { font: 600 24px/1.1 var(--kopf); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .editor-leiste button { min-height: 48px; padding: 0 22px; font-size: 15.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-name: blende !important; animation-delay: 0s !important; scroll-behavior: auto !important; }
   .skelett i { animation: none !important; }
-  nav button:active, main button:active, dialog button:active, .aufgabe:hover { transform: none !important; }
+  nav button:active, main button:active, dialog button:active { transform: none !important; }
 }

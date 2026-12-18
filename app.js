@@ -294,8 +294,16 @@
     Promise.resolve().then(() => oeffnen(ziel)).catch(melden);
   }, true);
 
+  // Seite einer Rechnung oder eines Kostenvoranschlags aus den Eingaben des Formulars (für die laufende Vorschau).
+  function vorschau(werte, kv) {
+    const RE = L('rechnungen'), s = RE.stammdaten(DATEN);
+    const r = { ...werte, status: 'entwurf', nummer: werte.nummer ?? null, positionen: RE.positionen(werte.positionen), ...(kv ? { angebot: true } : {}) };
+    return L('vorlage').html(r, s.kunden.find(k => k.id === r.kunde), s.absender);
+  }
+
   window.Web = {
-    api,
+    api, vorschau,
+    zeichen: pfad => zeichen(pfad),
     oeffnen: pfad => { try { return Promise.resolve(oeffnen(pfad)).catch(melden); } catch (e) { melden(e); } },
     holen: async () => { throw spaeter(); },
     absenderName: () => L('rechnungen').stammdaten(DATEN).absender.name,
@@ -373,7 +381,7 @@
       document.body.classList.remove('gesperrt');
       bewegung();
       frischHalten(geladen);
-      for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js']) await skript(s);
+      for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'editor.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js']) await skript(s);
     } catch (e) {
       document.body.classList.add('gesperrt');
       karte('Das hat nicht geklappt', e.message, [knopf('Erneut versuchen', () => location.reload(), 'haupt'), knopf('Neu anmelden', Auth.anmelden)]);

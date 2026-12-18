@@ -41,7 +41,7 @@ async function zeigeRechnungen() {
     el('td', { textContent: euro(e.betragCent) }),
     el('td', {}, e.bezahlt ? `bezahlt am ${e.bezahlt}` : e.versendet ? `offen, versendet ${e.versendet}` : 'offen',
       ...e.dateien.map(f => el('div', { className: 'klein' }, pdfLink(f)))));
-  const ausVorlage = async v => bearbeiten(d, { kunde: v.kunde, layout: v.layout, datum: heute(), anrede: v.anrede, einleitung: v.einleitung,
+  const ausVorlage = async v => bearbeiten(d, { kunde: v.kunde, layout: v.layout, farbe: v.farbe, zusatz: v.zusatz, datum: heute(), anrede: v.anrede, einleitung: v.einleitung,
     positionen: v.positionen.map(p => ({ ...p, datum: '' })) }, await weiterberechenbar());
   bearbeitenNeu = async () => bearbeiten(d, { kunde: d.kunden[0].id, datum: heute(), positionen: [] }, await weiterberechenbar());
   const name = r => (r.kundeStand || d.kunden.find(k => k.id === r.kunde) || {}).name;
@@ -80,7 +80,9 @@ function bearbeiten(d, r, ausgaben) {
   const kunde = () => d.kunden.find(k => k.id === kundeWahl.value);
   const kundeWahl = auswahl(d.kunden.map(k => [k.id, k.name]), r.kunde, 'Auftraggeber');
   const datum = feld('TT.MM.JJJJ', r.datum), von = feld('TT.MM.JJJJ', r.von), bis = feld('TT.MM.JJJJ', r.bis);
-  const layout = auswahl([['', 'wie beim Auftraggeber'], ['tabelle', 'Tabelle'], ['brief', 'Brief']], r.layout || '', 'Layout');
+  const layout = auswahl([['', 'wie beim Auftraggeber'], ['tabelle', 'Kurstabelle'], ['frei', 'Freier Auftrag'], ['brief', 'Regelmäßiger Auftrag']], r.layout || '', 'Vorlage');
+  const farbe = auswahl([['', 'wie beim Auftraggeber'], ['gold', 'Dunkelgrün und Gold'], ['tiefsee', 'Dunkelblau und Türkis']], r.farbe || '', 'Farben');
+  const zusatz = el('textarea', { rows: 2, value: r.zusatz || '', placeholder: 'Uhrzeit: 16:00 – 18:00 Uhr' });
   const anrede = feld('z. B. Sehr geehrte Frau …,', r.anrede);
   const einleitung = el('textarea', { rows: 2, value: r.einleitung || '' });
   const koerper = el('tbody');
@@ -106,7 +108,7 @@ function bearbeiten(d, r, ausgaben) {
     zeilen.push(z); koerper.append(tr); rechnen();
   };
   const werte = () => ({
-    id: r.id, layout: layout.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
+    id: r.id, layout: layout.value, farbe: farbe.value, zusatz: zusatz.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
     positionen: zeilen.map(z => ({ datum: z.datum.value, leistung: z.leistung.value, jc: z.jc.value, satzCent: centAus(z.satz.value),
       anzahl: (centAus(z.anzahl.value) || 0) / 100, einheit: z.einheit.value, ausgabeId: z.ausgabeId })),
   });
@@ -129,7 +131,7 @@ function bearbeiten(d, r, ausgaben) {
   inhalt.replaceChildren(
     el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Auftraggeber', kundeWahl), beschriftet('Rechnungsdatum', datum),
       ...(kv ? [beschriftet('Gültig bis (optional)', gueltig)] : [beschriftet('Leistung von', von), beschriftet('bis (leer = ein Tag)', bis)])),
-    beschriftet('Layout', layout), beschriftet('Anrede (optional)', anrede), beschriftet('Einleitung (optional)', einleitung),
+    beschriftet('Vorlage', layout), beschriftet('Farben', farbe), beschriftet('Weitere Angaben neben der Nummer (optional, eine je Zeile)', zusatz), beschriftet('Anrede (optional)', anrede), beschriftet('Einleitung (optional)', einleitung),
     el('table', {}, el('thead', {}, el('tr', {}, ...['Datum', 'Leistung', 'JC-Kd.-Nr.', 'Satz €', 'Anzahl', 'Einheit', ''].map(t => el('th', { textContent: t })))), koerper),
     el('form', { onsubmit: e => e.preventDefault() },
       knopf('+ Zeile', async () => zeile({ datum: letzteDatum() })),
@@ -209,11 +211,12 @@ async function zeigeKunden() {
       satz: feld('Satz €', zahlText(k.satzCent || null)), km: feld('€ je km', zahlText(k.kmCent || null)),
       einheit: auswahl(d.einheiten.map(e => [e, e]), k.einheit || 'UE', 'Einheit'),
       ordner: feld('Ablageordner', k.ordner || '04- Weitere Auftraggeber'),
-      layout: auswahl([['tabelle', 'Tabelle'], ['brief', 'Brief']], k.layout || 'brief', 'Layout'),
+      layout: auswahl([['tabelle', 'Kurstabelle'], ['frei', 'Freier Auftrag'], ['brief', 'Regelmäßiger Auftrag']], k.layout || 'brief', 'Vorlage'),
+      farbe: auswahl([['gold', 'Dunkelgrün und Gold'], ['tiefsee', 'Dunkelblau und Türkis']], k.farbe || 'gold', 'Farben'),
       absenderEmail: feld('Meine E-Mail auf der Rechnung', k.absenderEmail),
       projekt: auswahl(d.projekte.map(p => [p.id, p.name]), k.projekt || projektFilter() || 'frei', 'Projekt'),
     };
-    const namen = { name: 'Name', kurz: 'Kurzname', anschrift: 'Anschrift', ansprechperson: 'Ansprechperson', email: 'E-Mail', kundennummer: 'Kundennummer', satz: 'Standardsatz', km: 'km-Pauschale', einheit: 'Einheit', ordner: 'Ablageordner', layout: 'Layout', absenderEmail: 'Absender-E-Mail', projekt: 'Projekt' };
+    const namen = { name: 'Name', kurz: 'Kurzname', anschrift: 'Anschrift', ansprechperson: 'Ansprechperson', email: 'E-Mail', kundennummer: 'Kundennummer', satz: 'Standardsatz', km: 'km-Pauschale', einheit: 'Einheit', ordner: 'Ablageordner', layout: 'Vorlage der Rechnung', farbe: 'Farben der Rechnung', absenderEmail: 'Absender-E-Mail', projekt: 'Projekt' };
     return el('details', { className: 'box' }, el('summary', { textContent: k.name || '+ Neuer Auftraggeber' }),
       el('form', { onsubmit: e => e.preventDefault() }, ...Object.entries(f).map(([n, e]) => beschriftet(namen[n], e)),
         knopf('Speichern', async () => {

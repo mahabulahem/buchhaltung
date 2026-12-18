@@ -217,7 +217,7 @@ function kundeSpeichern(ordner, k) {
   const s = stammdaten(ordner);
   if (!text(k.name) || !text(k.anschrift)) throw R.fehler('Name und Anschrift sind Pflicht.');
   const i = s.kunden.findIndex(x => x.id === k.id);
-  const felder = ['name', 'kurz', 'anschrift', 'ansprechperson', 'email', 'kundennummer', 'ordner', 'layout', 'absenderEmail', 'projekt'];
+  const felder = ['name', 'kurz', 'anschrift', 'ansprechperson', 'email', 'kundennummer', 'ordner', 'layout', 'farbe', 'absenderEmail', 'projekt'];
   const neu = { ...(s.kunden[i] || { id: 'k' + Date.now() }) };
   for (const f of felder) neu[f] = text(k[f]);
   neu.satzCent = Number.isInteger(k.satzCent) ? k.satzCent : 0;
@@ -245,7 +245,7 @@ function vorlageSpeichern(ordner, e) {
   const name = text(e.name);
   if (!name) throw R.fehler('Bitte einen Namen für die Vorlage angeben.');
   const alle_ = vorlagen(ordner).filter(v => v.name !== name);
-  alle_.push({ id: 'v' + Date.now(), name, kunde: text(e.kunde), layout: text(e.layout), anrede: text(e.anrede), einleitung: text(e.einleitung),
+  alle_.push({ id: 'v' + Date.now(), name, kunde: text(e.kunde), layout: text(e.layout), farbe: text(e.farbe), zusatz: text(e.zusatz), anrede: text(e.anrede), einleitung: text(e.einleitung),
     positionen: positionen(e.positionen).map(({ ausgabeId, ...p }) => ({ ...p, datum: '' })) });
   R.speichern(ordner, { vorlagen: alle_ }, 'vorlagen.json');
   return alle_;
@@ -272,7 +272,7 @@ function entwurfSpeichern(ordner, e) {
   if (!stammdaten(ordner).kunden.some(k => k.id === e.kunde)) throw R.fehler('Bitte einen Auftraggeber wählen.');
   const r = e.id ? finden(db, e.id) : { id: 'r' + Date.now(), status: 'entwurf', nummer: null };
   if (r.status !== 'entwurf') throw R.fehler('Eine abgeschlossene Rechnung kann nicht mehr geändert werden.');
-  for (const f of ['kunde', 'datum', 'von', 'bis', 'anrede', 'einleitung', 'layout']) r[f] = text(e[f]);
+  for (const f of ['kunde', 'datum', 'von', 'bis', 'anrede', 'einleitung', 'layout', 'farbe', 'zusatz']) r[f] = text(e[f]);
   r.positionen = positionen(e.positionen);
   if (!e.id) db.rechnungen.push(r);
   R.speichern(ordner, db, 'rechnungen.json');
@@ -443,100 +443,6 @@ function pdfAblegen(ordner, pdfOrdner, id, erzeugen) {
 }
 
 module.exports = { laden, finden, angebotSpeichern, angebotLoeschen, pdfAblegen };
-
-  },
-  "./vorlage": function (module, exports, require, __dirname, process, Buffer) {
-// Rechnungslayout als HTML; Chrome macht daraus das PDF.
-const { zeileCent, summeCent } = require('./rechnungen');
-
-const h = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const euro = c => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €';
-const zahl = n => n.toLocaleString('de-DE');
-const zeilen = s => h(s).replace(/\n/g, '<br>');
-
-const HINWEIS = 'Gemäß § 19 UStG ist in dem ausgewiesenen Betrag keine Umsatzsteuer enthalten, da ich als Kleinunternehmer im Sinne von § 19 Abs. 1 UStG von der Umsatzsteuer befreit bin.';
-const UNVERBINDLICH = 'Dieser Kostenvoranschlag ist unverbindlich. Zeichnet sich eine wesentliche Überschreitung ab, informiere ich Sie vorab.';
-const ZAHLUNG = 'Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer auf das unten genannte Konto.';
-
-function html(r, k, a) {
-  const brief = (r.layout || k.layout) === 'brief';
-  const nr = r.nummer ?? '— Entwurf —';
-  const art = r.angebot ? 'Kostenvoranschlag' : r.stornoVon ? 'Stornorechnung' : 'Rechnung';
-  const zeitraum = r.angebot ? (r.gueltig ? ['Gültig bis', r.gueltig] : null) : r.von === r.bis ? ['Leistungsdatum', r.von] : ['Leistungszeitraum', `${r.von} – ${r.bis}`];
-  const jc = r.positionen.some(p => p.jc);
-
-  const meta = [[r.angebot ? 'Nummer' : 'Rechnung Nr.', nr], [r.angebot ? 'Datum' : 'Rechnungsdatum', r.datum], zeitraum, k.kundennummer ? ['Kunden-Nr.', k.kundennummer] : null]
-    .filter(Boolean).map(([a_, b]) => `<tr><td>${h(a_)}</td><td><b>${h(b)}</b></td></tr>`).join('');
-
-  const kopf = brief
-    ? `<div class="kopfbrief"><b>${h(a.name)}</b><br>${h(a.strasse)}, ${h(a.ort)}<br>E-Mail: ${h(k.absenderEmail)}<br>Tel.: ${h(a.mobil)}</div>`
-    : `<div class="kopftab"><div>AN<br><br>${zeilen(k.anschrift)}<br>${h(k.ansprechperson)}</div>
-       <div class="rechts"><b>VON</b><br><br>${h(a.name)}<br>${h(a.strasse)}, ${h(a.ort)}<br><br>St.Nr: ${h(a.steuernummer)}</div></div>`;
-
-  const bankblock = `Kreditinstitut: ${h(a.bank)}<br>IBAN: ${h(a.iban)} · BIC: ${h(a.bic)}<br>Kontoinhaber: ${h(a.name)}`;
-  const fuss = `<div><b>${h(a.name)}</b><br>${h(a.strasse)}, ${h(a.ort)}<br>St.-Nr.: ${h(a.steuernummer)}</div>
-    <div>${h(k.absenderEmail)}<br>Mobil: ${h(a.mobil)}</div><div class="rechts">${bankblock}</div>`;
-
-  const spalten = ['Pos', 'Datum', brief ? 'Leistung' : 'Unterrichtsfach / Kurs', jc ? 'JC-Kd.-Nr.' : null, 'Honorar<br>pro Einheit', 'Anzahl', 'Einheit', 'Gesamt'].filter(Boolean);
-  const positionen = r.positionen.map((p, i) => `<tr><td class="m">${i + 1}</td><td class="m">${h(p.datum)}</td><td>${zeilen(p.leistung)}</td>
-    ${jc ? `<td class="m">${h(p.jc || '-')}</td>` : ''}<td class="z">${euro(p.satzCent)}</td><td class="m">${zahl(p.anzahl)}</td><td class="m">${h(p.einheit)}</td><td class="z"><b>${euro(zeileCent(p))}</b></td></tr>`).join('');
-  const summe = euro(summeCent(r));
-
-  return `<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>${art} ${h(nr)}</title><style>
-  @page { size: A4; margin: 14mm 14mm 12mm; }
-  body { font: 9.5pt/1.4 Helvetica, Arial, sans-serif; color: #1a1a1a; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tbody > tr > td, .seite > tfoot > tr > td { padding: 0; }
-  .platz { height: 27mm; }
-  footer { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 6mm; font-size: 8pt; color: #444; border-top: 1.5px solid #5b8040; padding-top: 2mm; }
-  .rechts { text-align: right; }
-  .kopftab { display: flex; justify-content: space-between; padding-bottom: 10mm; }
-  .kopfbrief { text-align: right; border-bottom: 2px solid #5b8040; padding-bottom: 3mm; margin-bottom: 8mm; }
-  .adresse { display: flex; justify-content: space-between; align-items: flex-start; }
-  h1 { color: #5b8040; font-size: 21pt; margin: 8mm 0 3mm; }
-  .meta td { padding: 1px 14px 1px 0; }
-  .pos { width: 100%; border-collapse: collapse; margin-top: 4mm; }
-  .pos th { background: #5b8040; color: #fff; padding: 2.5mm 1.5mm; font-size: 8.5pt; }
-  .pos td { background: #f4f6f1; border-bottom: 2px solid #fff; padding: 2mm 1.5mm; vertical-align: top; }
-  .pos tr, .ende { break-inside: avoid; }
-  .m { text-align: center; white-space: nowrap; } .z { text-align: right; white-space: nowrap; }
-  .summen { margin: 4mm 0 4mm auto; border-collapse: collapse; min-width: 75mm; }
-  .summen td { padding: 1.5mm 3mm; border-bottom: 1px solid #ddd; }
-  .summen .end td { background: #5b8040; color: #fff; font-weight: bold; font-size: 11pt; }
-  .wasser { position: fixed; top: 40%; left: 10%; font-size: 80pt; color: #d0000018; transform: rotate(-30deg); }
-  </style>
-  ${r.nummer ? '' : '<div class="wasser">ENTWURF</div>'}
-  <footer>${fuss}</footer>
-  <table class="seite"><thead><tr><td>${kopf}</td></tr></thead><tfoot><tr><td><div class="platz"></div></td></tr></tfoot><tbody><tr><td>
-  ${brief ? `<div class="adresse"><div>AN<br>${zeilen(k.anschrift)}${k.ansprechperson ? '<br>' + h(k.ansprechperson) : ''}</div><table class="meta">${meta}</table></div><h1>${art}</h1>`
-          : `<h1>${art}</h1><table class="meta">${meta}</table>`}
-  ${r.anrede ? `<p>${h(r.anrede)}</p>` : ''}${r.einleitung ? `<p>${zeilen(r.einleitung)}</p>` : ''}
-  <table class="pos"><thead><tr>${spalten.map(s => `<th>${s}</th>`).join('')}</tr></thead><tbody>${positionen}</tbody></table>
-  <div class="ende">
-  <table class="summen"><tr><td>Zwischensumme</td><td class="z">${summe}</td></tr><tr><td>Umsatzsteuer (§ 19 UStG)</td><td class="z">0,00 €</td></tr>
-  <tr class="end"><td>${r.angebot ? 'Voraussichtlicher Betrag' : 'Rechnungsbetrag'}</td><td class="z">${summe}</td></tr></table>
-  <p><b>Hinweis:</b> ${HINWEIS}</p>${r.angebot ? `<p>${UNVERBINDLICH}</p>` : r.stornoVon ? '' : `<p><b>Zahlungsbedingungen:</b> ${ZAHLUNG}</p>`}
-  ${brief ? `<p>Mit freundlichen Grüßen</p><p><br>${h(a.name)}</p>` : ''}
-  </div></td></tr></tbody></table></html>`;
-}
-
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-
-// Erzeugt eine temporäre PDF-Datei und gibt ihren Pfad zurück.
-function pdf(inhalt) {
-  const fs = require('fs'), os = require('os'), path = require('path');
-  const { spawnSync } = require('child_process');
-  const { fehler } = require('./register');
-  if (!fs.existsSync(CHROME)) throw fehler('Google Chrome fehlt, ohne ihn kann kein PDF erzeugt werden.');
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rechnung-'));
-  fs.writeFileSync(path.join(d, 'r.html'), inhalt);
-  const ziel = path.join(d, 'r.pdf');
-  spawnSync(CHROME, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${path.join(d, 'profil')}`, '--no-pdf-header-footer',
-    `--print-to-pdf=${ziel}`, 'file://' + path.join(d, 'r.html')], { timeout: 40000, killSignal: 'SIGKILL' });
-  if (!fs.existsSync(ziel)) throw fehler('PDF konnte nicht erzeugt werden. Bitte "PDF erzeugen" erneut versuchen.');
-  return ziel;
-}
-
-module.exports = { html, pdf };
 
   },
   "./ausgaben": function (module, exports, require, __dirname, process, Buffer) {
@@ -1052,6 +958,144 @@ function dashboard(daten, belege, heute = new Date()) {
 }
 
 module.exports = { dashboard };
+
+  },
+  "./vorlage": function (module, exports, require, __dirname, process, Buffer) {
+// Rechnung und Kostenvoranschlag als HTML; Chrome macht daraus das PDF.
+// Drei Vorlagen (layout): "tabelle" = Kurstabelle mit JC-Kd.-Nr., "frei" = Brief mit Titel und Aufzählung je Leistung, "brief" = Brief für regelmäßige Aufträge.
+// Zwei Farbwelten (farbe): "gold" = Dunkelgrün und Gold (Standard), "tiefsee" = Dunkelblau und Türkis wie das Programm.
+const { zeileCent, summeCent } = require('./rechnungen');
+
+const h = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const euro = c => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €';
+const zahl = n => n.toLocaleString('de-DE');
+const zeilen = s => h(s).replace(/\n/g, '<br>');
+
+const HINWEIS = 'Gemäß § 19 UStG ist in dem ausgewiesenen Betrag keine Umsatzsteuer enthalten, da ich als Kleinunternehmer im Sinne von § 19 Abs. 1 UStG von der Umsatzsteuer befreit bin.';
+const UNVERBINDLICH = 'Dieser Kostenvoranschlag ist unverbindlich. Zeichnet sich eine wesentliche Überschreitung ab, informiere ich Sie vorab.';
+const ZAHLUNG = 'Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer auf das unten genannte Konto.';
+
+const FARBEN = {
+  gold: { tinte: '#1a231d', leise: '#6a6a5c', linie: '#e3dfd0', akzent: '#b08d2f', tiefe: '#173d2c', hell: '#ead9a6', klein: '#86691c', hauch: '#f6f3e8' },
+  tiefsee: { tinte: '#0c1620', leise: '#516273', linie: '#d7e0e8', akzent: '#16a394', tiefe: '#12304a', hell: '#c9d8e6', klein: '#087a6e', hauch: '#f1f5f8' },
+};
+
+// Die Schriften des Programms. Am Mac stecken sie in der Seite selbst (das PDF braucht sie), im Browser kommen sie vom Programm.
+// Fehlen die Dateien, nimmt die Seite Helvetica.
+let schriftCss;
+function schriften() {
+  if (schriftCss != null) return schriftCss;
+  const quelle = datei => typeof document !== 'undefined' ? new URL(datei, document.baseURI).href
+    : 'data:font/woff2;base64,' + require('fs').readFileSync(require('path').join(__dirname, 'web', datei)).toString('base64');
+  try {
+    schriftCss = `@font-face { font-family: Outfit; src: url(${quelle('outfit.woff2')}) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Work Sans'; src: url(${quelle('work-sans.woff2')}) format('woff2'); font-weight: 100 900; }`;
+  } catch { schriftCss = ''; }
+  return schriftCss;
+}
+
+// Vorlage "frei": die Zeilen bis zum ersten Aufzählungspunkt sind der Titel, Zeilen mit •, -, – oder * werden Punkte.
+function mitTitel(text) {
+  const teile = String(text ?? '').split('\n').map(z => z.trim()).filter(Boolean);
+  if (teile.length < 2) return zeilen(text);
+  const istPunkt = z => /^[•\-–*]\s+/.test(z);
+  const erster = teile.findIndex(istPunkt);
+  if (erster < 0) return `<b>${h(teile[0])}</b><br>${teile.slice(1).map(h).join('<br>')}`;
+  const punkte = [];
+  for (const z of teile.slice(erster)) istPunkt(z) ? punkte.push(z.replace(/^[•\-–*]\s+/, '')) : punkte[punkte.length - 1] += ' ' + z;   // umbrochene Zeile gehört zum Punkt davor
+  return `${erster ? `<b>${h(teile.slice(0, erster).join(' '))}</b>` : ''}<ul>${punkte.map(p => `<li>${h(p)}</li>`).join('')}</ul>`;
+}
+
+function html(r, k, a) {
+  const art_ = r.layout || k.layout, tabelle = art_ === 'tabelle', frei = art_ === 'frei';
+  const f = FARBEN[r.farbe || k.farbe] || FARBEN.gold;
+  const nr = r.nummer ?? '— Entwurf —';
+  const art = r.angebot ? 'Kostenvoranschlag' : r.stornoVon ? 'Stornorechnung' : 'Rechnung';
+  const zeitraum = r.angebot ? (r.gueltig ? ['Gültig bis', r.gueltig] : null) : r.von === r.bis ? ['Leistungsdatum', r.von] : ['Leistungszeitraum', `${r.von} – ${r.bis}`];
+  const jc = r.positionen.some(p => p.jc);
+  // Eigene Angaben neben der Nummer, eine je Zeile: „Uhrzeit: 16:00 – 18:00 Uhr“.
+  const zusatz = String(r.zusatz ?? '').split('\n').map(z => z.trim()).filter(Boolean).map(z => { const i = z.indexOf(':'); return i < 0 ? [z, ''] : [z.slice(0, i).trim(), z.slice(i + 1).trim()]; });
+
+  const meta = [[r.angebot ? 'Nummer' : 'Rechnung Nr.', nr], [r.angebot ? 'Datum' : 'Rechnungsdatum', r.datum], zeitraum, k.kundennummer ? ['Kunden-Nr.', k.kundennummer] : null, ...zusatz]
+    .filter(Boolean).map(([a_, b]) => `<tr><td>${h(a_)}</td><td>${h(b)}</td></tr>`).join('');
+
+  const kopf = `<div class="kopf"><b>${h(a.name)}</b><div>${h(a.strasse)}, ${h(a.ort)}<br>${[k.absenderEmail, a.mobil].filter(Boolean).map(h).join(' · ')}</div></div>`;
+  const fuss = `<div><b>${h(a.name)}</b>${h(a.strasse)}, ${h(a.ort)}<br>St.-Nr.: ${h(a.steuernummer)}</div>
+    <div><b>Kontakt</b>${h(k.absenderEmail)}<br>Mobil: ${h(a.mobil)}</div>
+    <div><b>Bankverbindung</b>${h(a.bank)} · Kontoinhaber: ${h(a.name)}<br>IBAN: ${h(a.iban)} · BIC: ${h(a.bic)}</div>`;
+
+  const spalten = [['Pos'], ['Datum'], [tabelle ? 'Unterrichtsfach / Kurs' : 'Leistung'], jc ? ['JC-Kd.-Nr.'] : null,
+    [tabelle ? 'Honorar pro<br>Einheit' : 'Preis pro<br>Einheit', 'z'], [tabelle ? 'Anzahl' : 'Anz.', 'z'], ['Einheit'], ['Gesamt', 'z']].filter(Boolean);
+  const positionen = r.positionen.map((p, i) => `<tr><td class="m">${i + 1}</td><td class="m">${h(p.datum)}</td><td>${frei ? mitTitel(p.leistung) : zeilen(p.leistung)}</td>
+    ${jc ? `<td class="m">${h(p.jc || '-')}</td>` : ''}<td class="z">${euro(p.satzCent)}</td><td class="z">${zahl(p.anzahl)}</td><td class="m">${h(p.einheit)}</td><td class="z"><b>${euro(zeileCent(p))}</b></td></tr>`).join('');
+  const summe = euro(summeCent(r));
+
+  return `<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>${art} ${h(nr)}</title><style>
+  ${schriften()}
+  @page { size: A4; margin: 0; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 9.2pt/1.42 'Work Sans', Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
+  .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
+  .platz { height: 30mm; }
+  .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 11mm 16mm 7mm; margin-bottom: 9mm; background: ${f.tiefe}; border-bottom: 3px solid ${f.akzent}; }
+  .kopf b { font: 600 15pt/1.2 Outfit, Helvetica, Arial, sans-serif; letter-spacing: -.01em; color: #fff; }
+  .kopf div { text-align: right; color: ${f.hell}; font-size: 8.5pt; }
+  footer { position: fixed; bottom: 10mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 1.1fr .9fr 1.3fr; gap: 8mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7.5pt; line-height: 1.5; color: ${f.leise}; }
+  footer b { display: block; color: ${f.tiefe}; font-weight: 600; }
+  .adresse { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
+  .an { font-size: 7.5pt; font-weight: 600; color: ${f.klein}; letter-spacing: .04em; margin-bottom: 1.5mm; }
+  .meta { border-collapse: collapse; } .meta td { padding: .7mm 0 .7mm 10mm; vertical-align: top; }
+  .meta td:first-child { color: ${f.leise}; padding-left: 0; } .meta td:last-child { text-align: right; font-weight: 600; color: ${f.tiefe}; }
+  h1 { font: 600 25pt/1 Outfit, Helvetica, Arial, sans-serif; letter-spacing: -.02em; color: ${f.tiefe}; margin: 7mm 0 4mm; }
+  p { margin: 0 0 2.5mm; }
+  .pos { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+  .pos th { font-size: 7.5pt; font-weight: 600; text-align: left; vertical-align: bottom; padding: 2.2mm 2mm; background: ${f.hauch}; color: ${f.tiefe}; border-bottom: 1.5px solid ${f.tiefe}; }
+  .pos td { padding: 2.5mm 2mm; border-bottom: 1px solid ${f.linie}; vertical-align: top; }
+  .pos tbody tr:last-child td { border-bottom: 1.5px solid ${f.tiefe}; }
+  .pos td b { font-weight: 600; } .pos ul { margin: 1mm 0 0; padding-left: 4mm; } .pos li::marker { color: ${f.akzent}; }
+  .pos tr, .ende { break-inside: avoid; }
+  .m { white-space: nowrap; } .pos .z, .summen .z { text-align: right; white-space: nowrap; }
+  .summen { margin: 2.5mm 0 4mm auto; border-collapse: collapse; width: 82mm; }
+  .summen td { padding: 1.5mm 0; border-bottom: 1px solid ${f.linie}; } .summen td:first-child { color: ${f.leise}; }
+  .summen .end td { border: 0; padding: 0; }
+  .summen .end div { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2mm; padding: 3mm 4mm 3.4mm; background: ${f.tiefe}; box-shadow: inset 0 -2.5px 0 ${f.akzent}; color: #fff; font: 600 12.5pt Outfit, Helvetica, Arial, sans-serif; }
+  .summen .end span { font: 500 9pt 'Work Sans', Helvetica, Arial, sans-serif; color: ${f.hell}; }
+  .hinweis { font-size: 8.5pt; color: ${f.leise}; } .hinweis b { color: ${f.tiefe}; font-weight: 600; }
+  .gruss { margin-top: 4mm; }
+  .wasser { position: fixed; top: 40%; left: 10%; font-size: 80pt; color: #d0000018; transform: rotate(-30deg); }
+  </style>
+  ${r.nummer ? '' : '<div class="wasser">ENTWURF</div>'}
+  <footer>${fuss}</footer>
+  <table class="seite"><thead><tr><td>${kopf}</td></tr></thead><tfoot><tr><td><div class="platz"></div></td></tr></tfoot><tbody><tr><td>
+  <div class="adresse"><div><div class="an">An</div>${zeilen(k.anschrift)}${k.ansprechperson ? '<br>' + h(k.ansprechperson) : ''}</div><table class="meta">${meta}</table></div><h1>${art}</h1>
+  ${r.anrede ? `<p>${h(r.anrede)}</p>` : ''}${r.einleitung ? `<p>${zeilen(r.einleitung)}</p>` : ''}
+  <table class="pos"><thead><tr>${spalten.map(([s, klasse]) => `<th${klasse ? ` class="${klasse}"` : ''}>${s}</th>`).join('')}</tr></thead><tbody>${positionen}</tbody></table>
+  <div class="ende">
+  <table class="summen"><tr><td>Zwischensumme</td><td class="z">${summe}</td></tr><tr><td>Umsatzsteuer (§ 19 UStG)</td><td class="z">0,00 €</td></tr>
+  <tr class="end"><td colspan="2"><div><span>${r.angebot ? 'Voraussichtlicher Betrag' : 'Rechnungsbetrag'}</span>${summe}</div></td></tr></table>
+  <p class="hinweis"><b>Hinweis:</b> ${HINWEIS}</p>${r.angebot ? `<p class="hinweis">${UNVERBINDLICH}</p>` : r.stornoVon ? '' : `<p class="hinweis"><b>Zahlungsbedingungen:</b> ${ZAHLUNG}</p>`}
+  ${tabelle ? '' : `<p class="gruss">Mit freundlichen Grüßen</p><p><br>${h(a.name)}</p>`}
+  </div></td></tr></tbody></table></html>`;
+}
+
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+// Erzeugt eine temporäre PDF-Datei und gibt ihren Pfad zurück.
+function pdf(inhalt) {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const { spawnSync } = require('child_process');
+  const { fehler } = require('./register');
+  if (!fs.existsSync(CHROME)) throw fehler('Google Chrome fehlt, ohne ihn kann kein PDF erzeugt werden.');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rechnung-'));
+  fs.writeFileSync(path.join(d, 'r.html'), inhalt);
+  const ziel = path.join(d, 'r.pdf');
+  spawnSync(CHROME, ['--headless', '--disable-gpu', '--no-first-run', `--user-data-dir=${path.join(d, 'profil')}`, '--no-pdf-header-footer',
+    `--print-to-pdf=${ziel}`, 'file://' + path.join(d, 'r.html')], { timeout: 40000, killSignal: 'SIGKILL' });
+  if (!fs.existsSync(ziel)) throw fehler('PDF konnte nicht erzeugt werden. Bitte "PDF erzeugen" erneut versuchen.');
+  return ziel;
+}
+
+module.exports = { html, pdf };
 
   },
   };
