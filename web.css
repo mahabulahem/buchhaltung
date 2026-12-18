@@ -1,0 +1,6 @@
+/* Zusätze der Web-Version (Anmeldung, Hinweisleiste). Das Aussehen selbst kommt aus style.css. */
+body.gesperrt aside nav, body.gesperrt aside label, body.gesperrt #titel { display: none; }
+.webleiste { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #fff7df; border: 1px solid #e6d28a; font-size: 14px; }
+.webknoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.anmeldung { max-width: 420px; }
+.anmeldung button { margin-top: 12px; }

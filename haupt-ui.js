@@ -1,0 +1,188 @@
+// Erzeugt von web-bauen.js – nicht von Hand ändern.
+
+const el = (tag, attrs = {}, ...kinder) => {
+  const e = Object.assign(document.createElement(tag), attrs);
+  e.append(...kinder.filter(k => k !== null && k !== ''));
+  return e;
+};
+const euro = c => c === null ? '' : (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const centAus = s => {
+  const t = s.replace(/[€\s]/g, '');
+  if (!t) return null;
+  // 1.234,56 · 1234,5 · 12.50 – alles andere wird abgelehnt statt geraten.
+  let n;
+  if (/^-?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(t)) n = t.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d+\.\d{1,2}$/.test(t)) n = t;
+  else throw new Error(`Zahl nicht verstanden: ${s} (Beispiel: 1.234,56)`);
+  return Math.round(Number(n) * 100);
+};
+const zahlText = c => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
+const pdfLink = d => el('a', { href: '/pdf?datei=' + encodeURIComponent(d), target: '_blank', textContent: d });
+const feld = (platz, wert = '') => el('input', { type: 'text', placeholder: platz, value: wert, ariaLabel: platz });
+const meldung = document.getElementById('meldung');
+const inhalt = document.getElementById('inhalt');
+
+const api = (pfad, daten) => Web.api(pfad, daten);
+// Führt eine Aktion aus, sperrt den Knopf gegen Doppelklick und zeigt Fehler an.
+async function tun(knopf, aktion) {
+  meldung.textContent = '';
+  knopf.disabled = true;
+  try { await aktion(); }
+  catch (e) { meldung.textContent = e.message; scrollTo(0, 0); }
+  knopf.disabled = false;
+}
+
+function start(s) {
+  if (!s.importiert) return erstimport(s);
+  const ag = feld('Auftraggeber'), datum = feld('Datum TT.MM.JJJJ', new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })),
+    betrag = feld('Betrag €'), notiz = feld('Notiz (z. B. Formular des Auftraggebers)');
+  const vergeben = el('button', { textContent: `Nummer ${s.naechste} vergeben` });
+  vergeben.onclick = () => tun(vergeben, async () => {
+    if (!confirm(`Nummer ${s.naechste} an „${ag.value}“ vergeben? Das lässt sich nicht rückgängig machen.`)) return;
+    start(await api('/api/vergeben', { auftraggeber: ag.value, datum: datum.value, betragCent: centAus(betrag.value), notiz: notiz.value }));
+  });
+
+  inhalt.replaceChildren(
+    el('div', { className: 'box' }, el('div', { textContent: 'Nächste freie Nummer' }), el('div', { className: 'gross', textContent: s.naechste }),
+      el('form', { onsubmit: e => e.preventDefault() }, ag, datum, betrag, notiz, vergeben)),
+    ...s.luecken.map(n => {
+      const l_ag = feld('Auftraggeber'), l_datum = feld('Datum'), l_betrag = feld('Betrag €'), l_notiz = feld('Begründung / Notiz');
+      const nach = el('button', { textContent: 'Rechnung nachtragen' }), grund = el('button', { textContent: 'Lücke begründen' });
+      const senden = (knopf, status) => knopf.onclick = () => tun(knopf, async () =>
+        start(await api('/api/luecke', { nummer: n, status, auftraggeber: l_ag.value, datum: l_datum.value, betragCent: centAus(l_betrag.value), notiz: l_notiz.value })));
+      senden(nach, 'vergeben'); senden(grund, 'begründet');
+      return el('div', { className: 'box' }, el('p', { className: 'warn', textContent: `Lücke: Nummer ${n} ist nicht erklärt.` }),
+        el('form', { onsubmit: e => e.preventDefault() }, l_ag, l_datum, l_betrag, l_notiz, nach, grund));
+    }),
+    ...offenePosten(s),
+    el('table', {},
+      el('tr', {}, ...['Nr.', 'Auftraggeber', 'Datum', 'Betrag', 'Status', 'Notiz / Dateien'].map(t => el('th', { textContent: t }))),
+      ...s.eintraege.filter(e => !projektWahlWert() || kundenProjekt.get(e.auftraggeber) === projektWahlWert()).map(e => el('tr', {},
+        el('td', { textContent: e.nummer }),
+        el('td', { textContent: e.status === 'begründet' ? '(keine Rechnung)' : e.auftraggeber }),
+        el('td', { textContent: e.datum }),
+        el('td', { className: 'z', textContent: euro(e.betragCent) }),
+        statusZelle(e),
+        el('td', {}, e.notiz, ...e.dateien.map(d => el('div', { className: 'klein' }, pdfLink(d))))))),
+    el('p', { className: 'klein', textContent: 'Daten: ' + s.datenordner }));
+}
+
+let kundenProjekt = new Map();
+const projektWahlWert = () => document.getElementById('projekt').value;
+const tagHeute = () => new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const istOffen = e => e.status === 'vergeben' && !e.bezahlt && !e.storniertDurch && !e.stornoVon;
+const tageSeit = d => { const [t, m, j] = d.split('.'); return Math.floor((Date.now() - new Date(j, m - 1, t)) / 864e5); };
+
+function offenePosten(s) {
+  const offen = s.eintraege.filter(e => istOffen(e) && (!projektWahlWert() || kundenProjekt.get(e.auftraggeber) === projektWahlWert()));
+  const summe = offen.reduce((a, e) => a + (e.betragCent || 0), 0);
+  return [el('p', {}, el('b', { textContent: `Offene Posten: ${offen.length} · ${euro(summe)}` }),
+    ' (noch nicht als bezahlt markiert)')];
+}
+
+function statusZelle(e) {
+  if (e.status === 'begründet') return el('td');
+  if (e.stornoVon) return el('td', { textContent: `Storno zu ${e.stornoVon}` });
+  const knopf = (text, aktion) => el('button', { className: 'mini', textContent: text, onclick: ev => tun(ev.target, aktion) });
+  const setzen = async angaben => start(await api('/api/status', { nummer: e.nummer, ...angaben }));
+  const spaet = istOffen(e) && e.versendet && tageSeit(e.versendet) > 14;
+  const zeilen = [
+    e.storniertDurch ? el('div', { className: 'warn', textContent: `storniert durch ${e.storniertDurch}` }) : null,
+    e.versendet ? el('span', { className: 'marke', textContent: `versendet ${e.versendet}` }) : null,
+    e.bezahlt ? el('span', { className: 'marke', textContent: `bezahlt ${e.bezahlt}: ${euro(e.bezahltCent)}` }) : null,
+    spaet ? el('span', { className: 'marke spaet', textContent: 'überfällig' }) : null,
+  ];
+  return el('td', {}, ...zeilen,
+    knopf('versendet', async () => {
+      const d = prompt(`${e.nummer}: Versendet am (leer = zurücksetzen)`, e.versendet || tagHeute());
+      if (d !== null) await setzen({ versendet: d });
+    }),
+    knopf('bezahlt', async () => {
+      const d = prompt(`${e.nummer}: Bezahlt am (leer = zurücksetzen)`, e.bezahlt || tagHeute());
+      if (d === null) return;
+      const b = d.trim() ? prompt(`${e.nummer}: Bezahlter Betrag in €`, zahlText(e.bezahltCent ?? e.betragCent)) : '';
+      if (b !== null) await setzen({ bezahlt: d, bezahltCent: centAus(b) });
+    }),
+    e.storniertDurch ? null : knopf('Stornieren', async () => {
+      if (!confirm(`Stornorechnung zu ${e.nummer} als Entwurf anlegen?`)) return;
+      await api('/api/storno', { nummer: e.nummer, heute: tagHeute() });
+      titel('Rechnungen');
+      await zeigeRechnungen();
+    }),
+    knopf('Mailtext', async () => mailtext(e)));
+}
+
+// Nur ein Entwurf zum Kopieren. Das Programm versendet nichts.
+function mailtext(e) {
+  const art = e.stornoVon ? 'Stornorechnung' : 'Rechnung';
+  const betreff = `${art} Nr. ${e.nummer}`;
+  const text = `Guten Tag,\n\nim Anhang erhalten Sie die ${art} Nr. ${e.nummer} vom ${e.datum} über ${euro(e.betragCent)}.\n\nMit freundlichen Grüßen\n${Web.absenderName()}`;
+  const feldText = el('textarea', { rows: 8, value: text, ariaLabel: 'Mailtext' });
+  const box = el('dialog', { className: 'box', style: 'width:min(560px,90vw)' }, el('b', { textContent: 'Betreff: ' + betreff }), feldText,
+    el('p', {}, el('a', { textContent: 'In Mail-Programm öffnen', href: `mailto:?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}` }), ' (PDF selbst anhängen) '),
+    el('button', { textContent: 'Schließen', onclick: () => box.remove() }));
+  document.body.append(box);
+  box.showModal();
+}
+
+function erstimport(s) {
+  const knopf = el('button', { textContent: 'PDFs einlesen' });
+  knopf.onclick = () => tun(knopf, async () => liste(await api('/api/scan')));
+  inhalt.replaceChildren(
+    el('p', { textContent: 'Erstimport: Das Programm liest alle Rechnungs-PDFs. Die Dateien werden nur gelesen.' }),
+    el('p', { className: 'klein', textContent: 'Ordner: ' + s.rechnungsordner }), knopf);
+}
+
+function liste(funde) {
+  if (!funde.length) { meldung.textContent = 'Keine PDFs gefunden.'; return; }
+  const gruppen = new Map();
+  for (const f of funde) if (f.nummer) gruppen.set(f.nummer, [...(gruppen.get(f.nummer) || []), f]);
+  const nummern = [...gruppen.keys()].sort((a, b) => a - b);
+  const fehlend = [];
+  for (let n = 25001; n < nummern.at(-1); n++) if (!gruppen.has(n)) fehlend.push(n);
+
+  const zeilen = nummern.map(n => {
+    const alle = gruppen.get(n);
+    const einig = new Set(alle.map(f => `${f.auftraggeber}|${f.betragCent}`)).size === 1;
+    const haken = el('input', { type: 'checkbox', checked: true, ariaLabel: `${n} übernehmen` });
+    const wahl = el('select', { ariaLabel: `Gültige Fassung ${n}` },
+      einig ? null : el('option', { value: '', textContent: '— bitte gültige Fassung wählen —' }),
+      ...alle.map((f, i) => el('option', { value: i, textContent: `${f.auftraggeber || '?'} · ${euro(f.betragCent)} · ${f.datei.split('/').at(-1)}` })));
+    if (einig) wahl.value = 0;
+    const ag = feld('Auftraggeber'), datum = feld('Datum'), betrag = feld('Betrag €'), notiz = feld('Notiz');
+    const fuellen = () => {
+      const f = alle[wahl.value] || {};
+      ag.value = wahl.value === '' ? '' : f.auftraggeber;
+      datum.value = wahl.value === '' ? '' : f.datum;
+      betrag.value = wahl.value === '' ? '' : zahlText(f.betragCent);
+    };
+    wahl.onchange = fuellen; fuellen();
+    return {
+      tr: el('tr', {}, el('td', {}, haken), el('td', {}, n, alle.length > 1 ? el('div', { className: 'warn', textContent: 'doppelt' }) : null),
+        el('td', {}, ag), el('td', {}, datum), el('td', {}, betrag),
+        el('td', {}, alle.length > 1 ? wahl : null, ...alle.map(f => el('div', { className: 'klein' }, pdfLink(f.datei))), notiz)),
+      lesen: () => {
+        if (!haken.checked) return null;
+        if (wahl.value === '') throw new Error(`Nummer ${n}: bitte die gültige Fassung wählen.`);
+        return { nummer: n, auftraggeber: ag.value, datum: datum.value, betragCent: centAus(betrag.value), notiz: notiz.value, dateien: alle.map(f => f.datei) };
+      },
+    };
+  });
+
+  const ohne = funde.filter(f => !f.nummer);
+  const uebernehmen = el('button', { textContent: 'Geprüfte Liste übernehmen' });
+  uebernehmen.onclick = () => tun(uebernehmen, async () => {
+    const eintraege = zeilen.map(z => z.lesen()).filter(Boolean);
+    if (!confirm(`${eintraege.length} Nummern übernehmen? Der Erstimport ist nur einmal möglich.`)) return;
+    start(await api('/api/import', { eintraege }));
+  });
+  inhalt.replaceChildren(
+    el('p', { textContent: `${funde.length} PDFs gelesen, ${nummern.length} Nummern gefunden. Bitte jede Zeile prüfen.` }),
+    fehlend.length ? el('p', { className: 'warn', textContent: `Lücken (ohne PDF): ${fehlend.join(', ')} – nach dem Import nachtragen oder begründen.` }) : null,
+    el('table', {}, el('tr', {}, ...['', 'Nr.', 'Auftraggeber', 'Datum', 'Betrag €', 'Datei / Notiz'].map(t => el('th', { textContent: t }))), ...zeilen.map(z => z.tr)),
+    ohne.length ? el('div', { className: 'box' }, el('p', { textContent: 'PDFs ohne Rechnungsnummer (z. B. Verträge) – werden nicht übernommen:' }),
+      ...ohne.map(f => el('div', { className: 'klein' }, pdfLink(f.datei), f.lesbar ? '' : ' (nicht lesbar)'))) : null,
+    uebernehmen);
+}
+
+const zeigeNummern = () => api('/api/stand').then(start).catch(e => { meldung.textContent = e.message; inhalt.textContent = ''; });
