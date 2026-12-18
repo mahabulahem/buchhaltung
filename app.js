@@ -432,23 +432,29 @@
       if (aktiv) stapel.push(aktiv);
       klick(b);
     }
-    let x0 = null, y0 = null, rand = null;
+    // Waagerecht scrollbarer Bereich (Tabelle o. Ä.): dort nicht stören.
+    const scrollbarX = ziel => {
+      for (let n = ziel instanceof Element ? ziel : null; n && n !== document.body; n = n.parentElement) {
+        const ov = getComputedStyle(n).overflowX;
+        if ((ov === 'auto' || ov === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
+      }
+      return false;
+    };
+    let x0 = null, y0 = null, t0 = 0;
     addEventListener('touchstart', e => {
       x0 = null;
       if (e.touches.length !== 1 || document.querySelector('dialog[open]')) return;   // bei offenem Blatt/Dialog nichts
       const t = e.touches[0];
-      if (t.clientX <= 28) rand = 'links';
-      else if (t.clientX >= innerWidth - 28) rand = 'rechts';
-      else return;                                                  // nur vom Rand aus, damit seitliches Scrollen frei bleibt
-      x0 = t.clientX; y0 = t.clientY;
+      if (t.clientX < 24 || t.clientX > innerWidth - 24) return;    // die äußersten Ränder gehören dem Browser (Safari-Zurück)
+      if (scrollbarX(e.target)) return;
+      x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
     }, { passive: true });
     addEventListener('touchend', e => {
       if (x0 === null) return;
       const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
       x0 = null;
-      if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.8) return;   // deutlich waagerecht, genug Weg
-      if (rand === 'links' && dx > 0) zurueck();
-      else if (rand === 'rechts' && dx < 0) vorwaerts();
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 800) return;   // deutlich waagerecht, zügig
+      if (dx > 0) zurueck(); else vorwaerts();                      // nach rechts = zurück, nach links = vor
     }, { passive: true });
   }
 
