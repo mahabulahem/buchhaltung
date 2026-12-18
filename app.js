@@ -359,6 +359,7 @@
       clearTimeout(bewegung.aus);
       bewegung.aus = setTimeout(() => { inhalt.classList.remove('wechsel'); titel.classList.remove('wechsel'); }, 700);
     }).observe(inhalt, { childList: true });
+    Einstellungen.einbauen();
     leisteBauen();
   }
 
@@ -426,6 +427,7 @@
       bewegung();
       frischHalten(geladen);
       for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'editor.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js', 'leben.js']) await skript(STAND ? `${s}?${STAND}` : s);
+      Einstellungen.startseite();
     } catch (e) {
       document.body.classList.add('gesperrt');
       karte('Das hat nicht geklappt', e.message, [knopf('Erneut versuchen', () => location.reload(), 'haupt'), knopf('Neu anmelden', Auth.anmelden)]);

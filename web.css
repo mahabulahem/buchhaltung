@@ -370,7 +370,7 @@ body.gesperrt::before, body.gesperrt::after { opacity: .3; }
 @media (min-width: 821px) { nav.mit-zeiger { position: relative; } }
 nav.mit-zeiger .zeiger { position: absolute; left: 0; top: 0; z-index: 0; border-radius: var(--r-klein); pointer-events: none; opacity: 0;
   background: linear-gradient(90deg, color-mix(in oklab, var(--gischt) 20%, transparent), color-mix(in oklab, var(--gischt) 4%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gischt) 26%, transparent), 0 6px 20px -8px color-mix(in oklab, var(--gischt) 50%, transparent);
-  transition: transform 460ms cubic-bezier(.34, 1.4, .64, 1), width 300ms var(--ease-out), height 300ms var(--ease-out), opacity 200ms ease; }
+  transition: translate 460ms cubic-bezier(.34, 1.4, .64, 1), width 300ms var(--ease-out), height 300ms var(--ease-out), opacity 200ms ease; }
 nav.mit-zeiger button { position: relative; z-index: 1; }
 nav.mit-zeiger button.aktiv { background: none; box-shadow: none; }
 nav button.aktiv svg { animation: hüpfen 520ms cubic-bezier(.34, 1.56, .64, 1) both; color: var(--gischt); }
@@ -463,4 +463,69 @@ nav button.plus { animation: atmen 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   body::before, body::after, nav button.plus, .marke.spaet::before { animation: none !important; }
   nav.mit-zeiger .zeiger { transition: opacity 200ms ease; }
+}
+
+
+/* =====================================================================
+   Einstellungen: Erscheinung, Farbwelt, Bewegung, Schrift, Arabisch
+   (die Werte setzt einstellungen.js als Angaben am html-Element)
+   ===================================================================== */
+html[data-modus=dunkel] { color-scheme: dark; --tiefe: #070d16; --ebene: #0b1420; --karte: #101c2b; --karte-hell: #16273a; --feldrand: #ffffff38; --gischt: #37d6c3; --auf-gischt: #04201c; --signal-blau: #6aa8ff; --bernstein: #ffb454; --koralle: #ff7a7a; --tinte: #eaf2f8; --leise: #8ea3b5; --linie: #ffffff14; --glanz: #12304a; --lichtkante: inset 0 1px 0 #ffffff12; --schatten-karte: 0 0 #0000, 0 0 #0000; --schwebe: 0 10px 30px -10px #00000099; }
+html[data-modus=hell] { color-scheme: light; }
+@media (prefers-color-scheme: dark) { html[data-modus=hell] { --tiefe: #f3f6f9; --ebene: #eaeff4; --karte: #ffffff; --karte-hell: #ffffff; --feldrand: #0c16204d; --gischt: #087a6e; --auf-gischt: #ffffff; --signal-blau: #2158b8; --bernstein: #8f5400; --koralle: #b93227; --tinte: #0c1620; --leise: #516273; --linie: #d7e0e8; --glanz: #ffffff; --lichtkante: inset 0 1px 0 #ffffff00; --schatten-karte: 0 1px 2px #0c16200f, 0 10px 28px -16px #0c162033; --schwebe: 0 10px 30px -10px #0c162040; } }
+html[data-modus=dunkel] select, html[data-modus=hell] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238ea3b5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+html[data-farbe=smaragd] { --tiefe: #f4f6f1; --ebene: #eaefe6; --gischt: #7a5c10; --auf-gischt: #ffffff; --signal-blau: #1f6b4a; }
+@media (prefers-color-scheme: dark) { html[data-farbe=smaragd]:not([data-modus=hell]) { --tiefe: #06120d; --ebene: #0a1a13; --karte: #0f241b; --karte-hell: #153226; --gischt: #e3b955; --auf-gischt: #231a02; --glanz: #174231; --signal-blau: #7fd1a8; } }
+html[data-farbe=smaragd][data-modus=dunkel] { --tiefe: #06120d; --ebene: #0a1a13; --karte: #0f241b; --karte-hell: #153226; --gischt: #e3b955; --auf-gischt: #231a02; --glanz: #174231; --signal-blau: #7fd1a8; }
+html[data-farbe=violett] { --tiefe: #f5f4fa; --ebene: #ecebf5; --gischt: #5b3fd1; --auf-gischt: #ffffff; }
+@media (prefers-color-scheme: dark) { html[data-farbe=violett]:not([data-modus=hell]) { --tiefe: #0b0a16; --ebene: #100e20; --karte: #17142b; --karte-hell: #201c3a; --gischt: #b39dff; --auf-gischt: #140c33; --glanz: #2a2060; --signal-blau: #6aa8ff; } }
+html[data-farbe=violett][data-modus=dunkel] { --tiefe: #0b0a16; --ebene: #100e20; --karte: #17142b; --karte-hell: #201c3a; --gischt: #b39dff; --auf-gischt: #140c33; --glanz: #2a2060; --signal-blau: #6aa8ff; }
+html[data-farbe=koralle] { --tiefe: #faf5f3; --ebene: #f3ebe8; --gischt: #b5391c; --auf-gischt: #ffffff; --signal-blau: #8f5400; }
+@media (prefers-color-scheme: dark) { html[data-farbe=koralle]:not([data-modus=hell]) { --tiefe: #140c0b; --ebene: #1b1110; --karte: #251816; --karte-hell: #33211e; --gischt: #ff8f73; --auf-gischt: #2b0d05; --glanz: #4a2018; --signal-blau: #ffc46b; } }
+html[data-farbe=koralle][data-modus=dunkel] { --tiefe: #140c0b; --ebene: #1b1110; --karte: #251816; --karte-hell: #33211e; --gischt: #ff8f73; --auf-gischt: #2b0d05; --glanz: #4a2018; --signal-blau: #ffc46b; }
+
+html[data-bewegung=ruhig] *, html[data-bewegung=ruhig] *::before, html[data-bewegung=ruhig] *::after { animation: none !important; transition-duration: .01ms !important; }
+html[data-schrift=gross] { zoom: 1.12; }
+
+/* Seite „Einstellungen“ */
+.einstellung { margin-bottom: 14px; }
+.einstellung h2 { margin: 0 0 2px; } .einstellung > .klein { margin: 0 0 14px; }
+.einstellung select { max-width: 340px; width: 100%; }
+.wahl { position: relative; display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); max-width: 460px; padding: 4px; border-radius: var(--r-rund); background: var(--ebene); box-shadow: inset 0 0 0 1px var(--linie); }
+.wahl::before { content: ''; position: absolute; top: 4px; bottom: 4px; inset-inline-start: 4px; width: calc((100% - 8px) / var(--n, 2)); border-radius: var(--r-rund); background: var(--gischt);
+  transform: translateX(calc(var(--i, 0) * 100% * var(--richtung, 1))); transition: transform 420ms cubic-bezier(.34, 1.4, .64, 1); box-shadow: 0 6px 18px -8px color-mix(in oklab, var(--gischt) 80%, transparent); }
+main .wahl button { position: relative; z-index: 1; min-height: 40px; padding: 0 10px; background: none; box-shadow: none; color: var(--leise); transition: color 200ms ease; }
+main .wahl button:hover { background: none; transform: none; box-shadow: none; }
+main .wahl button[aria-pressed=true] { color: var(--auf-gischt); }
+.farbwahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; max-width: 600px; }
+main .farbwahl button { flex-direction: column; gap: 10px; height: auto; min-height: 0; padding: 12px 10px; border-radius: var(--r-mittel); background: var(--ebene); box-shadow: inset 0 0 0 1px var(--linie); font-weight: 500; }
+.farbwahl i { width: 100%; height: 54px; border-radius: var(--r-klein); box-shadow: inset 0 0 0 1px #ffffff1f; transition: transform 320ms cubic-bezier(.34, 1.56, .64, 1); }
+main .farbwahl button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--gischt), 0 10px 24px -14px color-mix(in oklab, var(--gischt) 90%, transparent); color: var(--gischt); }
+main .farbwahl button[aria-pressed=true] i { transform: scale(1.04); }
+
+/* Arabisch: Schrift und Leserichtung von rechts nach links */
+@font-face { font-family: 'Readex Pro'; src: url(readex-pro-arabisch.woff2) format('woff2'); font-weight: 160 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
+html[lang=ar] { --kopf: Outfit, 'Readex Pro', system-ui, sans-serif; --lauf: 'Work Sans', 'Readex Pro', system-ui, sans-serif; }
+html[lang=ar] body, html[lang=ar] input, html[lang=ar] select, html[lang=ar] textarea, html[lang=ar] button { letter-spacing: 0; }
+html[dir=rtl] { --richtung: -1; }
+html[dir=rtl] nav.mit-zeiger .zeiger { left: 0; right: auto; }
+html[dir=rtl] th, html[dir=rtl] td, html[dir=rtl] nav button, html[dir=rtl] .aufgabe, html[dir=rtl] dialog.blatt button { text-align: right; }
+html[dir=rtl] td.z, html[dir=rtl] .betrag { text-align: left; }
+html[dir=rtl] select { background-position: left 12px center; padding-right: 14px; padding-left: 40px; }
+html[dir=rtl] td > button + button, html[dir=rtl] td > a + button, html[dir=rtl] td > button + a, html[dir=rtl] .mehr-knopf { margin-left: 0; margin-right: 6px; }
+html[dir=rtl] .marke { margin: 0 0 4px 6px; }
+html[dir=rtl] input[type=file]::file-selector-button { margin-right: 0; margin-left: 12px; }
+html[dir=rtl] input[type=checkbox], html[dir=rtl] input[type=radio] { margin-right: 0; margin-left: 6px; }
+html[dir=rtl] main details > summary::before { transform: scaleX(-1); } html[dir=rtl] main details[open] > summary::before { transform: rotate(90deg); }
+html[dir=rtl] .editor-kopf .zurueck svg, html[dir=rtl] .zurueck svg { transform: scaleX(-1); }
+html[dir=rtl] aside { border-right: 0; border-left: 1px solid var(--linie); }
+html[dir=rtl] #titel.wechsel { animation-name: blende; }
+html[dir=rtl] .vorschau-rahmen, html[dir=rtl] .vorschau-rahmen iframe, html[dir=rtl] .diagramm { direction: ltr; }
+html[dir=rtl] input[placeholder="TT.MM.JJJJ"], html[dir=rtl] .gross, html[dir=rtl] .kennzahlen strong { direction: ltr; unicode-bidi: plaintext; }
+html[dir=rtl] .kennzahlen strong, html[dir=rtl] .gross { text-align: right; }
+@media (max-width: 760px) {
+  html[dir=rtl] main table.karten td { text-align: left; }
+  html[dir=rtl] main table.karten td::before { margin-right: 0; margin-left: auto; text-align: right; }
+  html[dir=rtl] main th:first-child, html[dir=rtl] main td:first-child { padding-left: 8px; padding-right: 14px; }
+  .wahl, .farbwahl, .einstellung select { max-width: none; }
 }

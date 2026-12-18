@@ -34,6 +34,7 @@
       b.dataset.bild = '';
       if (b.querySelector('svg') || b.closest('aside, .blatt, .editor-leiste')) continue;
       const text = b.textContent.trim(), treffer = KNOPF.find(([muster]) => muster.test(text));
+      b.dataset.de = text;
       if (treffer) { b.prepend(svg(BILD[treffer[1]])); b.classList.add('mit-bild'); }
     }
     for (const [i, k] of [...wurzel.querySelectorAll('.kennzahlen > div:not([data-bild])')].entries()) {
@@ -96,7 +97,7 @@
         const mehr = document.createElement('button'); mehr.type = 'button'; mehr.className = 'mini mehr-knopf'; mehr.dataset.bild = ''; mehr.ariaLabel = 'Weitere Aktionen';
         mehr.append(svg('M5 12h.01M12 12h.01M19 12h.01'));
         mehr.onclick = () => blatt(zeile.children[0]?.textContent.trim() || 'Aktionen', rest.map(k => {
-          const text = k.textContent.trim(), treffer = KNOPF.find(([muster]) => muster.test(text));
+          const text = k.textContent.trim(), treffer = KNOPF.find(([muster]) => muster.test(k.dataset.de || text));
           return [text, svg(BILD[treffer ? treffer[1] : 'plus']), () => k.click()];
         }));
         (vorn.at(-1) || alle[0]).after(mehr);
@@ -109,7 +110,7 @@
     for (const e of wurzel.querySelectorAll('.kennzahlen strong:not([data-gezaehlt]), .gross:not([data-gezaehlt])')) {
       e.dataset.gezaehlt = '';
       const ziel = e.textContent, m = ziel.match(/^(-?[\d.]+),(\d\d)\s?€$/);
-      if (!m || ruhig.matches || e.closest('.editor') || e.children.length) continue;
+      if (!m || ruhig.matches || document.documentElement.dataset.bewegung === 'ruhig' || e.closest('.editor') || e.children.length) continue;
       const wert = Number(m[1].replace(/\./g, '') + '.' + m[2]), beginn = performance.now(), dauer = 900;
       const schritt = jetzt => {
         if (!e.isConnected) return;
@@ -131,7 +132,11 @@
   function zeigen() {
     const ziel = [...nav.querySelectorAll('button.aktiv')].find(b => b.offsetParent);
     zeiger.style.opacity = ziel ? 1 : 0;
-    if (ziel) { zeiger.style.width = ziel.offsetWidth + 'px'; zeiger.style.height = ziel.offsetHeight + 'px'; zeiger.style.transform = `translate(${ziel.offsetLeft}px, ${ziel.offsetTop}px)`; }
+    if (ziel) {
+      // Lage gegen die Leiste messen: stimmt auch bei Schreibrichtung von rechts nach links.
+      const z = ziel.getBoundingClientRect(), n = nav.getBoundingClientRect();
+      zeiger.style.width = z.width + 'px'; zeiger.style.height = z.height + 'px'; zeiger.style.translate = `${z.left - n.left - nav.clientLeft + nav.scrollLeft}px ${z.top - n.top - nav.clientTop}px`;
+    }
   }
   new MutationObserver(zeigen).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
   addEventListener('resize', zeigen); document.fonts?.ready.then(zeigen); zeigen();
