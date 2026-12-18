@@ -1,6 +1,8 @@
 // Erzeugt von web-bauen.js – nicht von Hand ändern.
 // Oberfläche für Rechnungen und Auftraggeber (nutzt el, api, tun, euro, feld aus index.html).
 const heute = () => new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const monatName = m => /^\d{4}-\d{2}$/.test(m) ? `${MONATE[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}` : m;
 const titel = t => { document.getElementById('titel').textContent = t; meldung.textContent = ''; };
 const beschriftet = (name, e) => el('label', {}, name, e);
 const auswahl = (werte, wert, name) => {
@@ -46,7 +48,8 @@ async function zeigeRechnungen() {
   bearbeitenNeu = async () => bearbeiten(d, { kunde: d.kunden[0].id, datum: heute(), positionen: [] }, await weiterberechenbar());
   const name = r => (r.kundeStand || d.kunden.find(k => k.id === r.kunde) || {}).name;
   inhalt.replaceChildren(
-    el('div', { className: 'schnell' }, knopf('Neue Rechnung', async () => bearbeitenNeu())),
+    el('div', { className: 'schnell' }, knopf('Neue Rechnung', async () => bearbeitenNeu()),
+      ...sdKnopf(d)),
     el('section', { className: 'box' }, el('h2', { textContent: 'Meine Vorlagen' }),
       ...d.vorlagen.map(v => el('span', { className: 'schnell', style: 'display:inline-flex;margin:0 14px 8px 0' },
         knopf(v.name, async () => ausVorlage(v)),
@@ -71,6 +74,8 @@ async function zeigeRechnungen() {
           r.pdf ? pdfLink(r.pdf) : null))]),
         ...alte.map(e => [e.nummer, alteZeile(e)])].sort((a, b) => b[0] - a[0]).map(z => z[1])));
 }
+
+function sdKnopf() { return []; }
 
 function bearbeiten(d, r, ausgaben) {
   const kv = !!r.kv;
@@ -108,7 +113,7 @@ function bearbeiten(d, r, ausgaben) {
     zeilen.push(z); koerper.append(tr); rechnen();
   };
   const werte = () => ({
-    id: r.id, layout: layout.value, farbe: farbe.value, zusatz: zusatz.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
+    id: r.id, sdMonat: r.sdMonat || '', layout: layout.value, farbe: farbe.value, zusatz: zusatz.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
     positionen: zeilen.map(z => ({ datum: z.datum.value, leistung: z.leistung.value, jc: z.jc.value, satzCent: centAus(z.satz.value),
       anzahl: (centAus(z.anzahl.value) || 0) / 100, einheit: z.einheit.value, ausgabeId: z.ausgabeId })),
   });

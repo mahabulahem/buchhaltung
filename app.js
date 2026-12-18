@@ -414,13 +414,12 @@
       const absender = Web.absenderName();
       globalThis.NAMENSZUSATZ = absender.split(' ').slice(1).join(' ') || absender;
       const meldung = document.getElementById('meldung');
-      meldung.before(neu('p', { className: 'webleiste' }, zeichen(SCHLOSS), 'Zahlungsstatus und Nummern lassen sich hier ändern – alles andere vorerst am Mac.',
-        neu('time', { textContent: 'Stand ' + new Date(geladen).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })));
       const fehlt = [];
       if (!eintraege.has(DATEN + '/stammdaten.json')) fehlt.push('Im OneDrive fehlt stammdaten.json: Absender und Auftraggeber sind hier leer, bis am Mac einmal ein Auftraggeber gespeichert wurde.');
       if (!eintraege.has(BELEGE)) fehlt.push(`Der Ordner OneDrive/${ONEDRIVE[BELEGE]} wurde nicht gefunden: Belege lassen sich hier nicht öffnen.`);
       if (fehlt.length) meldung.before(neu('p', { className: 'webhinweis', textContent: fehlt.join(' ') }));
-      document.querySelector('aside').append(neu('div', { className: 'webknoepfe' }, mitZeichen(NEU_LADEN, 'Neu laden', () => location.reload()), mitZeichen(TUER, 'Abmelden', Auth.abmelden)));
+      document.querySelector('aside').append(neu('div', { className: 'webknoepfe' }, mitZeichen(NEU_LADEN, 'Neu laden', () => location.reload()), mitZeichen(TUER, 'Abmelden', Auth.abmelden)),
+        neu('time', { className: 'webstand', textContent: 'Stand ' + new Date(geladen).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }));
 
       inhalt.replaceChildren();
       document.body.classList.remove('gesperrt');

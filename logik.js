@@ -306,7 +306,7 @@ function entwurfSpeichern(ordner, e) {
   if (!stammdaten(ordner).kunden.some(k => k.id === e.kunde)) throw R.fehler('Bitte einen Auftraggeber wählen.');
   const r = e.id ? finden(db, e.id) : { id: 'r' + Date.now(), status: 'entwurf', nummer: null };
   if (r.status !== 'entwurf') throw R.fehler('Eine abgeschlossene Rechnung kann nicht mehr geändert werden.');
-  for (const f of ['kunde', 'datum', 'von', 'bis', 'anrede', 'einleitung', 'layout', 'farbe', 'zusatz']) r[f] = text(e[f]);
+  for (const f of ['kunde', 'datum', 'von', 'bis', 'anrede', 'einleitung', 'layout', 'farbe', 'zusatz', 'sdMonat']) r[f] = text(e[f]);
   r.positionen = positionen(e.positionen);
   if (!e.id) db.rechnungen.push(r);
   R.speichern(ordner, db, 'rechnungen.json');
