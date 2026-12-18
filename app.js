@@ -358,8 +358,37 @@
       clearTimeout(bewegung.aus);
       bewegung.aus = setTimeout(() => { inhalt.classList.remove('wechsel'); titel.classList.remove('wechsel'); }, 700);
     }).observe(inhalt, { childList: true });
-    // Am Telefon liegt die Reiterleiste unten und lässt sich schieben: den gewählten Reiter in die Mitte holen.
-    document.querySelector('aside nav').addEventListener('click', e => e.target.closest('button')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }));
+    leisteBauen();
+  }
+
+  // Am Telefon: drei Hauptseiten, in der Mitte ein Plus zum Anlegen, alles Weitere unter „Mehr“ (DESIGN.md, Navigation).
+  // Am Mac bleibt die Seitenleiste, wie sie ist; die beiden zusätzlichen Knöpfe sind dort ausgeblendet.
+  function leisteBauen() {
+    const nav = document.querySelector('aside nav'), tab = id => document.getElementById(id);
+    const HAUPT = ['tab-start', 'tab-rechnungen', 'tab-ausgaben'];
+    const weitere = [...nav.querySelectorAll('button')].filter(b => !HAUPT.includes(b.id));
+    for (const b of weitere) b.classList.add('nur-mac');
+
+    // Blatt, das von unten hereinfährt: eine Liste großer Tippflächen.
+    function blatt(ueberschrift, eintraege) {
+      const box = neu('dialog', { className: 'blatt', ariaLabel: ueberschrift }, neu('div', { className: 'griff' }), neu('b', { textContent: ueberschrift }),
+        ...eintraege.map(([text, bild, aktion]) => neu('button', { type: 'button', onclick: () => { box.close(); Promise.resolve().then(aktion).catch(melden); } }, bild, text)));
+      box.onclick = e => { if (e.target === box) box.close(); };   // Tippen neben das Blatt schließt es
+      box.onclose = () => box.remove();
+      document.body.append(box);
+      box.showModal();
+    }
+    const plus = neu('button', { type: 'button', className: 'plus nur-telefon', ariaLabel: 'Neu anlegen', onclick: () => blatt('Neu anlegen', [
+      ['Neue Rechnung', zeichen('M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7'), async () => { tab('tab-rechnungen').click(); await zeigeRechnungen(); bearbeitenNeu(); }],
+      ['Beleg erfassen', zeichen('M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'), () => tab('tab-ausgaben').click()],
+      ['Fahrt eintragen', zeichen('M5 17V12l2-5h10l2 5v5zM5 12h14M8 17v2M16 17v2'), () => tab('tab-fahrten').click()],
+    ]) }, zeichen('M12 5v14M5 12h14'));
+    const mehr = neu('button', { type: 'button', className: 'nur-telefon', onclick: () => blatt('Mehr',
+      weitere.map(b => [b.textContent.trim(), b.querySelector('svg').cloneNode(true), () => b.click()])) }, zeichen('M5 12h.01M12 12h.01M19 12h.01'), 'Mehr');
+    tab('tab-rechnungen').after(plus);
+    nav.append(mehr);
+    // „Mehr“ leuchtet, solange eine der Seiten dahinter offen ist.
+    new MutationObserver(() => mehr.classList.toggle('aktiv', weitere.some(b => b.classList.contains('aktiv')))).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
   // Nach längerer Pause (das iPhone hält die App im Hintergrund offen) den neuesten Stand holen.

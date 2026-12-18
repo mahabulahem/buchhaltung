@@ -201,6 +201,18 @@ body.gesperrt .blattwerk { padding: 0; max-width: 400px; }
 .diagramm .monat:nth-of-type(10) { --i: 9; } .diagramm .monat:nth-of-type(11) { --i: 10; } .diagramm .monat:nth-of-type(12) { --i: 11; }
 .balken i { transform-origin: left; animation: fuellen 600ms var(--ease-out) 200ms both; }
 dialog[open] { animation: auf 320ms var(--ease-blatt) both; }
+/* Blatt von unten (Telefon): Plus und „Mehr“ */
+.nur-telefon { display: none; }
+dialog.blatt { position: fixed; inset: auto 0 0 0; width: 100%; max-width: 560px; margin: 0 auto; border: 0; border-radius: var(--r-gross) var(--r-gross) 0 0; padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--karte-hell); color: var(--tinte); box-shadow: var(--schwebe); overscroll-behavior: contain; }
+dialog.blatt[open] { animation: hoch 320ms var(--ease-blatt) both; }
+dialog.blatt::backdrop { background: #00000080; }
+dialog.blatt .griff { width: 40px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: var(--linie); }
+dialog.blatt > b { display: block; padding: 0 8px 8px; font: 600 17px var(--kopf); }
+dialog.blatt button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0 12px; border-radius: var(--r-mittel); background: none; box-shadow: none; font-size: 16px; font-weight: 500; text-align: left; justify-content: flex-start; }
+dialog.blatt button:active { background: var(--ebene); transform: none; }
+dialog.blatt button svg { width: 22px; height: 22px; fill: none; stroke: var(--gischt); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+@keyframes hoch { from { transform: translateY(100%); } }
 dialog[open]::backdrop { animation: blende 240ms ease both; }
 details[open] > summary ~ * { animation: rein 220ms var(--ease-out) both; }
 
@@ -228,13 +240,18 @@ details[open] > summary ~ * { animation: rein 220ms var(--ease-out) both; }
   aside .webknoepfe { grid-column: 2; grid-row: 1; flex-wrap: nowrap; }
   aside .webknoepfe button { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; }
   aside .webknoepfe button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; flex-direction: row; flex-wrap: nowrap; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; gap: 0;
     padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px));
     background: color-mix(in oklab, var(--karte-hell) 60%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); border-top: 1px solid var(--linie); }
-  nav::-webkit-scrollbar { display: none; }
-  nav button { flex: 0 0 auto; flex-direction: column; justify-content: center; gap: 3px; min-width: 74px; height: 54px; padding: 0 8px; font-size: 12px; line-height: 1.2; text-align: center; scroll-snap-align: center; white-space: nowrap; }
+  nav button { flex-direction: column; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 2px; font-size: 12px; line-height: 1.2; text-align: center; white-space: nowrap; }
   nav svg { width: 22px; height: 22px; }
   nav button.aktiv { color: var(--gischt); background: none; box-shadow: none; }
+  nav .nur-mac { display: none; }
+  nav .nur-telefon { display: flex; }
+  nav .nur-telefon:not(.plus) svg { stroke-width: 3; }
+  nav button.plus { justify-self: center; width: 56px; height: 56px; margin-top: -18px; border-radius: 50%; background: var(--gischt); color: var(--auf-gischt); box-shadow: 0 8px 20px -6px color-mix(in oklab, var(--gischt) 60%, transparent), 0 0 0 5px var(--ebene); }
+  nav button.plus svg { width: 26px; height: 26px; stroke-width: 2; }
+  nav button.plus:active { transform: scale(.94); }
   body.editor-offen nav { display: none; }
 
   h1 { font-size: 26px; }
