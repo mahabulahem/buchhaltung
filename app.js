@@ -234,6 +234,7 @@
     if (daten) {
       if (!AENDERN[url.pathname]) throw nurLesen();
       const ergebnis = await aendern(() => AENDERN[url.pathname](daten));
+      document.dispatchEvent(new CustomEvent('gespeichert'));
       return kopie({ ...stand(), ...ergebnis });
     }
     if (!LESEN[url.pathname]) throw new Error('Nicht gefunden: ' + url.pathname);
@@ -373,7 +374,9 @@
     function blatt(ueberschrift, eintraege) {
       const box = neu('dialog', { className: 'blatt', ariaLabel: ueberschrift }, neu('div', { className: 'griff' }), neu('b', { textContent: ueberschrift }),
         ...eintraege.map(([text, bild, aktion]) => neu('button', { type: 'button', onclick: () => { box.close(); Promise.resolve().then(aktion).catch(melden); } }, bild, text)));
-      box.onclick = e => { if (e.target === box) box.close(); };   // Tippen neben das Blatt schließt es
+      const zu = () => { box.classList.add('geht'); setTimeout(() => box.close(), 200); };
+      box.onclick = e => { if (e.target === box) zu(); };   // Tippen neben das Blatt schließt es
+      box.oncancel = e => { e.preventDefault(); zu(); };
       box.onclose = () => box.remove();
       document.body.append(box);
       box.showModal();
@@ -422,7 +425,7 @@
       document.body.classList.remove('gesperrt');
       bewegung();
       frischHalten(geladen);
-      for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'editor.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js']) await skript(STAND ? `${s}?${STAND}` : s);
+      for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'editor.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js', 'leben.js']) await skript(STAND ? `${s}?${STAND}` : s);
     } catch (e) {
       document.body.classList.add('gesperrt');
       karte('Das hat nicht geklappt', e.message, [knopf('Erneut versuchen', () => location.reload(), 'haupt'), knopf('Neu anmelden', Auth.anmelden)]);
