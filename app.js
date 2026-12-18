@@ -400,6 +400,58 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - geladen > 5 * 60 * 1000) location.reload(); });
   }
 
+  // Wisch-Gesten am Telefon (iPhone-Prinzip): vom linken Rand nach rechts = zurück, vom rechten Rand nach links = wieder vor.
+  // Der Verlauf merkt sich die zuletzt geöffneten Reiter; ist der Rechnungs-Editor offen, führt „zurück" über dessen Zurück-Knopf.
+  function gestenEinrichten() {
+    if (!matchMedia('(pointer: coarse)').matches) return;          // nur Touch-Geräte
+    const nav = document.querySelector('aside nav');
+    if (!nav || nav._gesten) return;
+    nav._gesten = true;
+    let stapel = [], vor = [], sperre = false;
+    // Beim Reiterwechsel den bisher aktiven Reiter merken (Erfassungsphase: läuft vor dem eigentlichen Umschalten).
+    nav.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || sperre) return;
+      const aktiv = nav.querySelector('button.aktiv');
+      if (aktiv && aktiv !== b) { stapel.push(aktiv); vor = []; if (stapel.length > 50) stapel.shift(); }
+    }, true);
+    const klick = b => { sperre = true; b.click(); sperre = false; };
+    function zurueck() {
+      const zk = document.querySelector('.editor .zurueck');       // im Editor: dessen Zurück nehmen (fragt ggf. nach)
+      if (zk) { zk.click(); return; }
+      const b = stapel.pop();
+      if (!b) return;
+      const aktiv = nav.querySelector('button.aktiv');
+      if (aktiv) vor.push(aktiv);
+      klick(b);
+    }
+    function vorwaerts() {
+      const b = vor.pop();
+      if (!b) return;
+      const aktiv = nav.querySelector('button.aktiv');
+      if (aktiv) stapel.push(aktiv);
+      klick(b);
+    }
+    let x0 = null, y0 = null, rand = null;
+    addEventListener('touchstart', e => {
+      x0 = null;
+      if (e.touches.length !== 1 || document.querySelector('dialog[open]')) return;   // bei offenem Blatt/Dialog nichts
+      const t = e.touches[0];
+      if (t.clientX <= 28) rand = 'links';
+      else if (t.clientX >= innerWidth - 28) rand = 'rechts';
+      else return;                                                  // nur vom Rand aus, damit seitliches Scrollen frei bleibt
+      x0 = t.clientX; y0 = t.clientY;
+    }, { passive: true });
+    addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.8) return;   // deutlich waagerecht, genug Weg
+      if (rand === 'links' && dx > 0) zurueck();
+      else if (rand === 'rechts' && dx < 0) vorwaerts();
+    }, { passive: true });
+  }
+
   async function start() {
     document.body.classList.add('gesperrt');
     try {
@@ -426,6 +478,7 @@
       bewegung();
       frischHalten(geladen);
       for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'editor.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js', 'leben.js']) await skript(STAND ? `${s}?${STAND}` : s);
+      gestenEinrichten();
       Einstellungen.startseite();
     } catch (e) {
       document.body.classList.add('gesperrt');
