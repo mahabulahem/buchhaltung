@@ -1,4 +1,4 @@
-// Zugriff auf das eigene OneDrive (Microsoft Graph). In dieser Stufe nur lesen.
+// Zugriff auf das eigene OneDrive (Microsoft Graph): lesen, neue Dateien anlegen, vorhandene nur mit Prüfung ersetzen.
 window.OneDrive = (() => {
   const WURZEL = 'https://graph.microsoft.com/v1.0/me/drive/root';
   const kodiert = pfad => pfad.split('/').map(encodeURIComponent).join('/');
@@ -20,7 +20,7 @@ window.OneDrive = (() => {
     while (url) {
       const j = await graph(url);
       if (!j) return null;
-      alle.push(...j.value.map(e => ({ name: e.name, ordner: !!e.folder, link: link(e), etag: e.eTag })));
+      alle.push(...j.value.map(e => ({ name: e.name, ordner: !!e.folder, link: link(e), etag: e.eTag, id: e.id })));
       url = j['@odata.nextLink'];
     }
     return alle;
@@ -40,5 +40,45 @@ window.OneDrive = (() => {
     return res.text();
   }
 
-  return { kinder, downloadUrl, text };
+  // ---------- Schreiben ----------
+
+  const GRAPH = 'https://graph.microsoft.com/v1.0/me/drive';
+  const geaendert = () => Object.assign(new Error('geändert'), { geaendert: true });
+  async function senden(url, optionen) {
+    const res = await fetch(url, { ...optionen, headers: { Authorization: 'Bearer ' + await Auth.token(), ...optionen.headers } });
+    if (res.status === 401) throw new Error('Anmeldung abgelaufen. Bitte neu anmelden.');
+    return res;
+  }
+
+  // Legt eine neue Datei an. Gibt es sie schon, wird nichts überschrieben (Fehler).
+  async function anlegen(pfad, inhalt) {
+    const res = await senden(`${WURZEL}:/${kodiert(pfad)}:/content?@microsoft.graph.conflictBehavior=fail`, { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: inhalt });
+    if (!res.ok) throw new Error(`Datei konnte nicht angelegt werden (${res.status}): ${pfad}`);
+    const e = await res.json();
+    return { id: e.id, etag: e.eTag };
+  }
+
+  async function ordnerAnlegen(elternPfad, name) {
+    const res = await senden(`${WURZEL}:/${kodiert(elternPfad)}:/children`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }) });
+    if (!res.ok && res.status !== 409) throw new Error(`Ordner konnte nicht angelegt werden (${res.status}): ${name}`);
+  }
+
+  // Ersetzt den Inhalt einer vorhandenen Datei – aber nur, wenn sie seit dem Laden niemand geändert hat (eTag).
+  // Hat sie sich geändert, antwortet OneDrive mit 412 und es wird nichts geschrieben.
+  async function ersetzen(id, etag, inhalt) {
+    const sitzung = await senden(`${GRAPH}/items/${id}/createUploadSession`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'If-Match': etag }, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }) });
+    if (sitzung.status === 412 || sitzung.status === 409) throw geaendert();
+    if (!sitzung.ok) throw new Error(`OneDrive nimmt die Änderung nicht an (${sitzung.status}).`);
+    const daten = new Blob([inhalt]);
+    // Dieser Aufruf geht ohne Anmelde-Token an die Adresse, die OneDrive eben genannt hat.
+    const res = await fetch((await sitzung.json()).uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes 0-${daten.size - 1}/${daten.size}` }, body: daten });
+    if (!res.ok) throw new Error(`Speichern im OneDrive fehlgeschlagen (${res.status}).`);
+    // Gegenprobe: Im OneDrive muss genau das stehen, was gespeichert werden sollte.
+    const eintrag = await graph(`${GRAPH}/items/${id}`);
+    const jetzt = eintrag && await (await fetch(link(eintrag), { cache: 'no-store' })).text();
+    if (jetzt !== inhalt) throw new Error('Die Gegenprobe nach dem Speichern stimmt nicht. Bitte den Stand am Mac prüfen.');
+    return { etag: eintrag.eTag };
+  }
+
+  return { kinder, downloadUrl, text, anlegen, ordnerAnlegen, ersetzen };
 })();

@@ -1,20 +1,20 @@
 // Web-Version: ersetzt den Server des Mac-Programms.
 // 1) "Ablage": die Dateien aus dem OneDrive, im Arbeitsspeicher. Nichts davon wird auf dem Gerät gespeichert.
 // 2) "Web.api": beantwortet die Anfragen der Oberfläche mit derselben Rechenlogik wie am Mac (logik.js).
-// Stufe 2: nur lesen. Jede Änderung wird abgelehnt.
+// Stufe 3: Zahlungsstatus und Nummernvergabe lassen sich ändern; alles andere ist noch gesperrt.
 (() => {
   const DATEN = '/daten', PDFS = '/pdfs', BELEGE = '/belege';
   const ONEDRIVE = { [DATEN]: CONFIG.ordner, [PDFS]: CONFIG.rechnungen, [BELEGE]: CONFIG.ausgaben };
   const DATEIEN = ['nummern', 'rechnungen', 'stammdaten', 'ausgaben', 'fahrten', 'angebote', 'vorlagen'].map(n => n + '.json');
 
   const fuerNutzer = text => Object.assign(new Error(text), { fuerNutzer: true });
-  const nurLesen = () => fuerNutzer('Die Web-Version kann im Moment nur anzeigen. Änderungen bitte am Mac vornehmen.');
+  const nurLesen = () => fuerNutzer('Das geht in der Web-Version noch nicht. Bitte vorerst am Mac erledigen.');
   const nurAmMac = () => fuerNutzer('Das geht im Moment nur am Mac.');
   const spaeter = () => fuerNutzer('Diese Funktion kommt in einer späteren Stufe der Web-Version.');
 
   // ---------- Ablage: Ersatz für fs und path ----------
 
-  const eintraege = new Map(); // Pfad -> { ordner, text }
+  let eintraege = new Map(); // Pfad -> { ordner, text, id, etag, neu }
 
   // Einheitliche Schreibweise: Umlaute zusammengesetzt (NFC), "." und ".." aufgelöst.
   function norm(p) {
@@ -42,7 +42,10 @@
     },
   };
 
-  const schreiben = () => { throw nurLesen(); };
+  // Geschrieben wird nur innerhalb eines Vorgangs (siehe "aendern"): zuerst im Arbeitsspeicher, danach ins OneDrive.
+  let vorgang = null; // Liste der geänderten Pfade in der Reihenfolge, in der die Logik sie geschrieben hat
+  const merken = p => { if (!vorgang) throw nurLesen(); if (!vorgang.includes(p)) vorgang.push(p); };
+  const gesperrt = () => { throw nurLesen(); };
   const fs = {
     constants: { COPYFILE_EXCL: 1 },
     existsSync: p => eintraege.has(norm(p)),
@@ -63,8 +66,31 @@
       }
       return namen.sort();
     },
-    mkdirSync: schreiben, writeFileSync: schreiben, renameSync: schreiben, copyFileSync: schreiben,
-    unlinkSync: schreiben, rmSync: schreiben, mkdtempSync: schreiben,
+    mkdirSync(p) {
+      const ordner = norm(p);
+      if (eintraege.has(ordner)) return;
+      merken(ordner);
+      eintraege.set(ordner, { ordner: true, neu: true });
+    },
+    writeFileSync(p, inhalt) {
+      const datei = norm(p), alt = eintraege.get(datei);
+      if (typeof inhalt !== 'string') throw nurLesen(); // Bilder und PDFs folgen in einer späteren Stufe
+      merken(datei);
+      eintraege.set(datei, { ...alt, ordner: false, text: inhalt, neu: !alt || alt.neu });
+    },
+    copyFileSync(von, nach) {
+      if (eintraege.has(norm(nach))) throw new Error(`Datei gibt es schon: ${nach}`);
+      fs.writeFileSync(nach, fs.readFileSync(von));
+    },
+    // Das Programm schreibt erst "name.tmp" und benennt dann um: Im OneDrive wird daraus ein einziges Ersetzen.
+    renameSync(von, nach) {
+      const quelle = norm(von), ziel = norm(nach), alt = eintraege.get(ziel);
+      merken(ziel);
+      eintraege.set(ziel, { ...alt, ordner: false, text: fs.readFileSync(quelle), neu: !alt || alt.neu });
+      eintraege.delete(quelle);
+      vorgang.splice(vorgang.indexOf(quelle), 1);
+    },
+    unlinkSync: gesperrt, rmSync: gesperrt, mkdtempSync: gesperrt,
   };
 
   window.Ablage = { fs, path, nurLesen, nurAmMac };
@@ -77,35 +103,75 @@
     await Promise.all(Array.from({ length: gleichzeitig }, async () => { while (warteschlange.length) await warteschlange.shift()(); }));
   }
 
-  // Liest einen Ordner (mit Unterordnern) in die Ablage. "auslassen": Ordnernamen, deren Inhalt nicht gebraucht wird.
-  async function ordnerLaden(pfad, onedrive, auslassen = []) {
+  // Liest einen Ordner (mit Unterordnern) in "ziel". "auslassen": Ordnernamen, deren Inhalt nicht gebraucht wird.
+  async function ordnerLaden(ziel, pfad, onedrive, auslassen = []) {
     const liste = await OneDrive.kinder(onedrive);
     if (liste === null) return false;
-    eintraege.set(norm(pfad), { ordner: true });
+    ziel.set(norm(pfad), { ordner: true });
     const unterordner = [];
     for (const e of liste) {
       const p = norm(pfad + '/' + e.name);
-      eintraege.set(p, { ordner: e.ordner, link: e.link });
-      if (e.ordner && !auslassen.includes(e.name)) unterordner.push(() => ordnerLaden(p, onedrive + '/' + e.name));
+      ziel.set(p, { ordner: e.ordner, link: e.link, id: e.id, etag: e.etag });
+      if (e.ordner && !auslassen.includes(e.name)) unterordner.push(() => ordnerLaden(ziel, p, onedrive + '/' + e.name));
     }
     await nacheinander(unterordner);
     return true;
   }
 
+  // Holt den ganzen Stand neu. Erst wenn alles da ist, ersetzt er den bisherigen (kein halber Stand bei Funkloch).
   async function allesLaden() {
-    eintraege.clear();
+    const ziel = new Map();
     const [daten] = await Promise.all([
-      ordnerLaden(DATEN, ONEDRIVE[DATEN], ['Backups']),
-      ordnerLaden(BELEGE, ONEDRIVE[BELEGE]),
+      ordnerLaden(ziel, DATEN, ONEDRIVE[DATEN], ['Backups']),
+      ordnerLaden(ziel, BELEGE, ONEDRIVE[BELEGE]),
     ]);
     if (!daten) throw fuerNutzer(`Keine Daten gefunden in OneDrive/${ONEDRIVE[DATEN]}.`);
-    eintraege.set(PDFS, { ordner: true });
+    ziel.set(PDFS, { ordner: true });
     await nacheinander(DATEIEN.map(name => async () => {
-      const e = eintraege.get(norm(DATEN + '/' + name));
+      const e = ziel.get(norm(DATEN + '/' + name));
       if (e && !e.ordner) e.text = await OneDrive.text(`${ONEDRIVE[DATEN]}/${name}`, e.link);
     }));
     // Fehlt nummern.json, prüft das Programm die Sicherungen (OneDrive vielleicht noch nicht vollständig).
-    if (!eintraege.has(DATEN + '/nummern.json') && eintraege.has(DATEN + '/Backups')) await ordnerLaden(DATEN + '/Backups', ONEDRIVE[DATEN] + '/Backups');
+    if (!ziel.has(DATEN + '/nummern.json') && ziel.has(DATEN + '/Backups')) await ordnerLaden(ziel, DATEN + '/Backups', ONEDRIVE[DATEN] + '/Backups');
+    eintraege = ziel;
+  }
+
+  // ---------- Ändern ----------
+
+  const onedrivePfad = p => { const wurzel = [DATEN, PDFS, BELEGE].find(w => p === w || p.startsWith(w + '/')); return ONEDRIVE[wurzel] + p.slice(wurzel.length); };
+  let schlange = Promise.resolve(); // immer nur eine Änderung gleichzeitig
+
+  // Führt eine Änderung aus: Die Logik rechnet im Arbeitsspeicher, dann geht das Ergebnis ins OneDrive.
+  // Neue Dateien (Sicherungen) zuerst; vorhandene nur, wenn sie seit dem Laden unverändert sind.
+  // Geht etwas schief, wird der Stand neu aus dem OneDrive geholt – nie bleibt ein halber Stand in der Anzeige.
+  function aendern(aktion) {
+    const lauf = schlange.then(async () => {
+      const vorher = new Map([...eintraege].map(([p, e]) => [p, { ...e }]));
+      // Nach einem Fehler: neuesten Stand holen; ohne Verbindung zurück zum Stand vor der Änderung.
+      const zurueck = () => allesLaden().catch(() => { eintraege = vorher; });
+      vorgang = [];
+      let geaendert, ergebnis;
+      try { ergebnis = aktion(); }
+      catch (fehler) { if (vorgang.length) eintraege = vorher; throw fehler; } // z. B. falsche Eingabe: nichts wird gespeichert
+      finally { geaendert = vorgang; vorgang = null; }
+      try {
+        for (const p of geaendert) {
+          const e = eintraege.get(p);
+          if (e.ordner) await OneDrive.ordnerAnlegen(onedrivePfad(path.dirname(p)), path.basename(p));
+          else if (e.neu) Object.assign(e, await OneDrive.anlegen(onedrivePfad(p), e.text));
+          else Object.assign(e, await OneDrive.ersetzen(e.id, e.etag, e.text));
+          e.neu = false;
+        }
+      } catch (fehler) {
+        await zurueck();
+        if (fehler.geaendert) throw fuerNutzer('Die Daten wurden inzwischen auf einem anderen Gerät geändert. Der neueste Stand ist jetzt geladen – bitte prüfen und noch einmal ausführen.');
+        const grund = ['Failed to fetch', 'Load failed'].includes(fehler.message) ? 'Keine Verbindung zum OneDrive.' : fehler.message;
+        throw fuerNutzer(`Das Speichern ist fehlgeschlagen. ${grund} Bitte erst prüfen, ob die Änderung fehlt, bevor du sie wiederholst.`);
+      }
+      return ergebnis;
+    });
+    schlange = lauf.catch(() => {});
+    return lauf;
   }
 
   // ---------- Anfragen der Oberfläche (wie server.js am Mac) ----------
@@ -151,18 +217,36 @@
     '/api/abgabe': angaben => L('abgabe').rechnen(DATEN, BELEGE, jahrPruefen(angaben)),
   };
 
+  // Änderungen, die die Web-Version schon kann. Alle schreiben nur nummern.json (mit Sicherung davor).
+  const AENDERN = {
+    '/api/vergeben': b => L('register').vergeben(DATEN, b),
+    '/api/luecke': b => L('register').lueckeKlaeren(DATEN, b),
+    '/api/status': b => L('register').statusSetzen(DATEN, b),
+  };
+
+  // Kopie wie nach einer Übertragung vom Server: Die Oberfläche darf das Ergebnis verändern.
+  const kopie = wert => JSON.parse(JSON.stringify(wert));
+
   async function api(pfad, daten) {
     const url = new URL(pfad, location.origin);
-    if (daten) throw nurLesen();
+    if (daten) {
+      if (!AENDERN[url.pathname]) throw nurLesen();
+      const ergebnis = await aendern(() => AENDERN[url.pathname](daten));
+      return kopie({ ...stand(), ...ergebnis });
+    }
     if (!LESEN[url.pathname]) throw new Error('Nicht gefunden: ' + url.pathname);
-    // Kopie wie nach einer Übertragung vom Server: Die Oberfläche darf das Ergebnis verändern.
-    return JSON.parse(JSON.stringify(LESEN[url.pathname](Object.fromEntries(url.searchParams))));
+    await schlange; // nie mitten in einer Änderung lesen
+    return kopie(LESEN[url.pathname](Object.fromEntries(url.searchParams)));
   }
 
   // ---------- Vorschau und Dateien öffnen ----------
 
   const sicher = datei => { if (!datei || datei.split('/').includes('..')) throw fuerNutzer('Datei nicht gefunden.'); return datei; };
-  const seiteZeigen = html => window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
+  function seiteZeigen(html) {
+    const adresse = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    window.open(adresse, '_blank');
+    setTimeout(() => URL.revokeObjectURL(adresse), 60000); // die Seite ist dann längst geladen
+  }
 
   // Das Fenster wird sofort geöffnet (sonst blockiert Safari es), der Link kommt danach.
   async function dateiZeigen(onedrivePfad) {
@@ -220,31 +304,79 @@
   // ---------- Start ----------
 
   const inhalt = document.getElementById('inhalt');
-  const neu = (tag, attrs = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), attrs); e.append(...kinder); return e; };
-  const knopf = (text, aktion) => neu('button', { type: 'button', textContent: text, onclick: aktion });
-  const seite = (text, ...knoepfe) => inhalt.replaceChildren(neu('div', { className: 'anmeldung' }, neu('p', { textContent: text }), neu('div', { className: 'webknoepfe' }, ...knoepfe)));
+  const neu = (tag, attrs = {}, ...kinder) => { const e = Object.assign(document.createElement(tag), attrs); e.append(...kinder.filter(Boolean)); return e; };
+  const knopf = (text, aktion, klasse = '') => neu('button', { type: 'button', className: klasse, textContent: text, onclick: aktion });
+  // Zeichen im selben Strich wie die Reiter der Seitenleiste.
+  function zeichen(pfad) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const linie = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    linie.setAttribute('d', pfad);
+    svg.append(linie);
+    return svg;
+  }
+  const SCHLOSS = 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z', NEU_LADEN = 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5', TUER = 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9';
+  const mitZeichen = (pfad, text, aktion) => { const b = neu('button', { type: 'button', onclick: aktion, title: text }, zeichen(pfad), neu('span', { textContent: text })); return b; };
+
+  function karte(titel, text, knoepfe = [], zusatz = null) {
+    inhalt.replaceChildren(neu('div', { className: 'anmeldung' },
+      neu('img', { src: 'icon.png', alt: '' }), neu('h2', { textContent: titel }), neu('p', { textContent: text }),
+      knoepfe.length ? neu('div', { className: 'webknoepfe' }, ...knoepfe) : null, zusatz));
+  }
+  const skelett = () => neu('div', { className: 'skelett', ariaHidden: 'true' }, neu('i'), neu('i'), neu('i'));
   const skript = src => new Promise((ok, fehler) => document.body.append(neu('script', { src, onload: ok, onerror: () => fehler(new Error(`${src} konnte nicht geladen werden.`)) })));
+
+  // Bewegung beim Seitenwechsel: Sobald die Oberfläche den Inhalt austauscht, kommt er kurz von unten herein.
+  function bewegung() {
+    const titel = document.getElementById('titel');
+    let letzter = titel.textContent;
+    new MutationObserver(() => {
+      const elemente = titel.textContent === letzter ? [inhalt] : [inhalt, titel];
+      letzter = titel.textContent;
+      for (const e of elemente) { e.classList.remove('wechsel'); void e.offsetWidth; e.classList.add('wechsel'); }
+      clearTimeout(bewegung.aus);
+      bewegung.aus = setTimeout(() => { inhalt.classList.remove('wechsel'); titel.classList.remove('wechsel'); }, 700);
+    }).observe(inhalt, { childList: true });
+    // Am Telefon liegt die Reiterleiste unten und lässt sich schieben: den gewählten Reiter in die Mitte holen.
+    document.querySelector('aside nav').addEventListener('click', e => e.target.closest('button')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }));
+  }
+
+  // Nach längerer Pause (das iPhone hält die App im Hintergrund offen) den neuesten Stand holen.
+  function frischHalten(geladen) {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - geladen > 5 * 60 * 1000) location.reload(); });
+  }
 
   async function start() {
     document.body.classList.add('gesperrt');
     try {
-      if (!CONFIG.clientId) return seite('Noch nicht eingerichtet: Die Anwendungs-ID fehlt in config.js.');
+      if (!CONFIG.clientId) return karte('Buchhaltung', 'Noch nicht eingerichtet: Die Anwendungs-ID fehlt in config.js.');
       await Auth.rueckkehr();
-      if (!await Auth.token()) return seite('Die Daten liegen in deinem OneDrive. Auf diesem Gerät wird nichts davon gespeichert.', knopf('Mit Microsoft anmelden', Auth.anmelden));
-      seite('Lade aus OneDrive …');
+      if (!await Auth.token()) return karte('Buchhaltung', 'Rechnungen, Ausgaben und Fahrten – auf dem Mac und dem iPhone.',
+        [knopf('Mit Microsoft anmelden', Auth.anmelden, 'haupt')], neu('small', { textContent: 'Die Daten liegen in deinem OneDrive. Auf diesem Gerät wird nichts davon gespeichert.' }));
+      karte('Buchhaltung', 'Lade aus OneDrive …', [], skelett());
       await allesLaden();
+      const geladen = Date.now();
 
       const absender = Web.absenderName();
       globalThis.NAMENSZUSATZ = absender.split(' ').slice(1).join(' ') || absender;
-      const hinweise = ['Web-Version: im Moment nur ansehen. Änderungen bitte vorerst am Mac.'];
-      if (!eintraege.has(DATEN + '/stammdaten.json')) hinweise.push('Im OneDrive fehlt stammdaten.json: Absender und Auftraggeber sind hier leer, bis am Mac einmal ein Auftraggeber gespeichert wurde.');
-      document.getElementById('meldung').before(neu('p', { className: 'webleiste', textContent: hinweise.join(' ') }));
-      document.querySelector('aside').append(neu('div', { className: 'webknoepfe' }, knopf('Neu laden', () => location.reload()), knopf('Abmelden', Auth.abmelden)));
+      const meldung = document.getElementById('meldung');
+      meldung.before(neu('p', { className: 'webleiste' }, zeichen(SCHLOSS), 'Zahlungsstatus und Nummern lassen sich hier ändern – alles andere vorerst am Mac.',
+        neu('time', { textContent: 'Stand ' + new Date(geladen).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) })));
+      const fehlt = [];
+      if (!eintraege.has(DATEN + '/stammdaten.json')) fehlt.push('Im OneDrive fehlt stammdaten.json: Absender und Auftraggeber sind hier leer, bis am Mac einmal ein Auftraggeber gespeichert wurde.');
+      if (!eintraege.has(BELEGE)) fehlt.push(`Der Ordner OneDrive/${ONEDRIVE[BELEGE]} wurde nicht gefunden: Belege lassen sich hier nicht öffnen.`);
+      if (fehlt.length) meldung.before(neu('p', { className: 'webhinweis', textContent: fehlt.join(' ') }));
+      document.querySelector('aside').append(neu('div', { className: 'webknoepfe' }, mitZeichen(NEU_LADEN, 'Neu laden', () => location.reload()), mitZeichen(TUER, 'Abmelden', Auth.abmelden)));
 
+      inhalt.replaceChildren();
       document.body.classList.remove('gesperrt');
+      bewegung();
+      frischHalten(geladen);
       for (const s of ['haupt-ui.js', 'rechnungen-ui.js', 'ausgaben-ui.js', 'fahrten-ui.js', 'abgabe-ui.js', 'dashboard-ui.js']) await skript(s);
     } catch (e) {
-      seite(e.message, knopf('Erneut versuchen', () => location.reload()), knopf('Neu anmelden', Auth.anmelden));
+      document.body.classList.add('gesperrt');
+      karte('Das hat nicht geklappt', e.message, [knopf('Erneut versuchen', () => location.reload(), 'haupt'), knopf('Neu anmelden', Auth.anmelden)]);
     }
   }
   start();

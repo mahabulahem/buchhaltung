@@ -1,6 +1,167 @@
-/* Zusätze der Web-Version (Anmeldung, Hinweisleiste). Das Aussehen selbst kommt aus style.css. */
-body.gesperrt aside nav, body.gesperrt aside label, body.gesperrt #titel { display: none; }
-.webleiste { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #fff7df; border: 1px solid #e6d28a; font-size: 14px; }
-.webknoepfe { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.anmeldung { max-width: 420px; }
-.anmeldung button { margin-top: 12px; }
+/* Web-Version: Feinschliff, Bewegung und iPhone-Anpassung.
+   Die Grundlage (Farben, Abstände, Formen) kommt aus style.css des Mac-Programms und bleibt unverändert. */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --radius: 14px;
+  --schatten: 0 1px 2px light-dark(#1b1f190d, #0000004d), 0 10px 28px -16px light-dark(#1b1f1933, #000000b3);
+  --schatten-hoch: 0 2px 6px light-dark(#1b1f1914, #00000066), 0 28px 70px -24px light-dark(#1b1f1959, #000000d9);
+  --gefahr-hauch: color-mix(in oklab, var(--fehler) 11%, var(--blatt));
+}
+
+/* ---------- Grundlagen für Telefon und Browser ---------- */
+
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; scrollbar-width: thin; scrollbar-color: var(--linie) transparent; }
+body { min-height: 100dvh; -webkit-font-smoothing: antialiased; }
+button, a, summary { touch-action: manipulation; }
+button, summary { -webkit-user-select: none; user-select: none; }
+h1, h2 { text-wrap: balance; }
+td, .kennzahlen strong, .gross { font-variant-numeric: tabular-nums; }
+a { text-decoration-thickness: 1px; transition: color 150ms ease; }
+
+/* ---------- Seitenleiste ---------- */
+
+aside > b { display: flex; align-items: center; gap: 10px; font-size: 15.5px; letter-spacing: -.01em; padding: 2px 10px 6px; }
+aside > b::before { content: ''; width: 26px; height: 26px; border-radius: 7px; background: url(icon.png) center / cover; box-shadow: 0 1px 3px #0003; flex: none; }
+nav button { transition: background-color 150ms ease, color 150ms ease, transform 120ms var(--ease-out); }
+nav button:active { transform: scale(.98); }
+nav button.aktiv { box-shadow: 0 1px 2px #0002, inset 0 1px 0 #ffffff24; }
+
+.webknoepfe { display: flex; gap: 6px; flex-wrap: wrap; }
+aside .webknoepfe button { display: inline-flex; align-items: center; gap: 7px; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 9px; color: var(--leise); font-size: 13px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, transform 120ms var(--ease-out); }
+aside .webknoepfe button:active { transform: scale(.97); }
+aside .webknoepfe svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- Inhalt ---------- */
+
+h1 { font-size: 26px; letter-spacing: -.02em; margin-bottom: 14px; }
+.box, .kennzahlen { border-radius: var(--radius); box-shadow: var(--schatten); }
+.kennzahlen { overflow: hidden; }
+.kennzahlen > div { box-shadow: -1px -1px 0 var(--linie); padding: 16px 20px; gap: 1px; }
+.kennzahlen strong { font-size: 24px; letter-spacing: -.02em; }
+
+/* Tabellen als ruhige Karte mit runden Ecken. */
+main > table, .box table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--linie); border-radius: var(--radius); overflow: hidden; }
+main > table { box-shadow: var(--schatten); }
+tr:first-child th { background: color-mix(in oklab, var(--seite) 55%, var(--blatt)); letter-spacing: .01em; }
+tr:last-child td { border-bottom: 0; }
+td { transition: background-color 120ms ease; }
+td > button + button, td > a + button, td > button + a { margin-left: 6px; }
+
+main button, dialog button { transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, transform 120ms var(--ease-out), filter 150ms ease; }
+main button:active, dialog button:active { transform: scale(.97); }
+main button.haupt { box-shadow: 0 1px 2px #0002, inset 0 1px 0 #ffffff24; }
+input, select, textarea { transition: border-color 150ms ease, box-shadow 150ms ease; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--akzent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--akzent) 22%, transparent); }
+.marke { font-variant-numeric: tabular-nums; }
+
+/* Hinweis der Web-Version: eine ruhige Zeile statt eines gelben Kastens. */
+.webleiste { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; padding: 5px 12px 5px 9px; border-radius: 99px; background: var(--akzent-hauch); color: var(--tinte); font-size: 12.5px; }
+.webleiste svg { width: 15px; height: 15px; fill: none; stroke: var(--akzent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.webleiste time { color: var(--leise); }
+.webhinweis { margin: -6px 0 16px; color: var(--warn); font-size: 13px; max-width: 70ch; }
+
+.fehler:not(:empty) { background: var(--gefahr-hauch); border: 1px solid color-mix(in oklab, var(--fehler) 35%, transparent); border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-weight: 500; animation: rein 220ms var(--ease-out) both; }
+
+/* ---------- Anmeldung und Laden ---------- */
+
+body.gesperrt { display: grid; grid-template-columns: 1fr; place-items: center; padding: 24px 18px; }
+body.gesperrt aside, body.gesperrt #titel { display: none; }
+body.gesperrt .blattwerk { padding: 0; max-width: 400px; }
+.anmeldung { background: var(--blatt); border: 1px solid var(--linie); border-radius: 20px; box-shadow: var(--schatten-hoch); padding: 34px 30px 28px; text-align: center; animation: rein 420ms var(--ease-out) both; }
+.anmeldung img { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 6px 18px -6px #0006; }
+.anmeldung h2 { font-size: 22px; letter-spacing: -.02em; margin: 16px 0 6px; }
+.anmeldung p { margin: 0 auto; color: var(--leise); max-width: 32ch; }
+.anmeldung .webknoepfe { justify-content: center; margin-top: 22px; }
+.anmeldung button { flex: 1 1 100%; padding: 11px 16px; border-radius: 11px; font-size: 15px; }
+.anmeldung button + button { flex: 0 1 auto; padding: 8px 14px; font-size: 13.5px; }
+.anmeldung small { display: block; margin-top: 18px; color: var(--leise); font-size: 12px; }
+
+/* Platzhalter, solange die Daten aus dem OneDrive kommen. */
+.skelett { display: grid; gap: 10px; margin-top: 22px; }
+.skelett i { height: 12px; border-radius: 99px; background: linear-gradient(90deg, var(--linie) 25%, color-mix(in oklab, var(--linie) 45%, var(--blatt)) 50%, var(--linie) 75%) 0 0 / 200% 100%; animation: schimmer 1.3s linear infinite; }
+.skelett i:nth-child(2) { width: 82%; } .skelett i:nth-child(3) { width: 64%; }
+
+/* ---------- Bewegung ---------- */
+
+@keyframes rein { from { opacity: 0; transform: translateY(8px); } }
+@keyframes blende { from { opacity: 0; } }
+@keyframes schimmer { to { background-position: -200% 0; } }
+@keyframes wachsen { from { transform: scaleY(0); } }
+@keyframes fuellen { from { transform: scaleX(0); } }
+@keyframes auf { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+
+/* Seitenwechsel: der neue Inhalt kommt kurz von unten, gestaffelt. */
+#inhalt.wechsel > * { animation: rein 260ms var(--ease-out) both; }
+#inhalt.wechsel > :nth-child(2) { animation-delay: 35ms; }
+#inhalt.wechsel > :nth-child(3) { animation-delay: 70ms; }
+#inhalt.wechsel > :nth-child(4) { animation-delay: 105ms; }
+#inhalt.wechsel > :nth-child(n+5) { animation-delay: 140ms; }
+#titel.wechsel { animation: blende 200ms ease both; }
+
+/* Übersicht: die Säulen wachsen einmal aus der Grundlinie, Monat für Monat. */
+.diagramm .s1, .diagramm .s2 { transform-box: fill-box; transform-origin: bottom; animation: wachsen 620ms var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 28ms); }
+.diagramm .monat:nth-of-type(1) { --i: 0; } .diagramm .monat:nth-of-type(2) { --i: 1; } .diagramm .monat:nth-of-type(3) { --i: 2; }
+.diagramm .monat:nth-of-type(4) { --i: 3; } .diagramm .monat:nth-of-type(5) { --i: 4; } .diagramm .monat:nth-of-type(6) { --i: 5; }
+.diagramm .monat:nth-of-type(7) { --i: 6; } .diagramm .monat:nth-of-type(8) { --i: 7; } .diagramm .monat:nth-of-type(9) { --i: 8; }
+.diagramm .monat:nth-of-type(10) { --i: 9; } .diagramm .monat:nth-of-type(11) { --i: 10; } .diagramm .monat:nth-of-type(12) { --i: 11; }
+.diagramm .flaeche { transition: opacity 150ms ease; }
+.balken i { transform-origin: left; animation: fuellen 700ms var(--ease-out) 200ms both; }
+
+dialog[open] { animation: auf 240ms var(--ease-out) both; }
+dialog[open]::backdrop { animation: blende 240ms ease both; backdrop-filter: blur(3px); }
+details[open] > summary ~ * { animation: rein 220ms var(--ease-out) both; }
+
+@media (hover: hover) and (pointer: fine) {
+  aside .webknoepfe button:hover { background: var(--linie); color: var(--tinte); }
+  main button:not(:disabled):hover, dialog button:not(:disabled):hover { box-shadow: 0 2px 8px -3px light-dark(#1b1f1940, #000c); }
+  .aufgabe:hover { transform: translateX(2px); }
+}
+
+/* ---------- iPhone ---------- */
+
+@media (max-width: 820px) {
+  body { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+  body.gesperrt { padding-bottom: 24px; }
+  aside { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 10px; padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 10px; border-right: 0; border-bottom: 1px solid var(--linie); background: none; overflow: visible; }
+  /* Der Milchglas-Grund liegt auf einer eigenen Ebene: ein Filter auf der Leiste selbst würde die Reiter unten an ihr festhalten. */
+  aside::before { content: ''; position: absolute; inset: 0; z-index: -1; background: color-mix(in oklab, var(--seite) 86%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+  aside > b { padding: 0; }
+  aside label { grid-column: 1 / -1; margin: 0; flex-direction: row; align-items: center; gap: 10px; }
+  aside label select { padding: 6px 10px; }
+  aside .webknoepfe { grid-column: 2; grid-row: 1; flex-wrap: nowrap; }
+  aside .webknoepfe button { padding: 8px; }
+  aside .webknoepfe button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  aside .webknoepfe svg { width: 19px; height: 19px; }
+
+  /* Die Reiter liegen unten in Daumenreichweite und lassen sich seitlich schieben. */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; flex-direction: row; flex-wrap: nowrap; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
+    padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px));
+    background: color-mix(in oklab, var(--seite) 84%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--linie); }
+  nav::-webkit-scrollbar { display: none; }
+  nav button { flex: 0 0 auto; flex-direction: column; gap: 3px; min-width: 74px; padding: 7px 8px 6px; font-size: 10.5px; line-height: 1.2; text-align: center; color: var(--leise); scroll-snap-align: center; white-space: nowrap; }
+  nav svg { width: 22px; height: 22px; }
+  nav button:hover { background: none; }
+  nav button.aktiv { background: var(--akzent-hauch); color: var(--akzent); box-shadow: none; }
+
+  h1 { font-size: 23px; }
+  .webleiste { border-radius: 12px; padding: 7px 12px 7px 10px; }
+  .blattwerk { padding: 16px 14px 28px; }
+  .kennzahlen { grid-template-columns: 1fr 1fr; }
+  .kennzahlen > div { padding: 13px 14px; }
+  .kennzahlen strong { font-size: 20px; }
+  .box { padding: 16px; }
+  main button, dialog button { padding: 9px 14px; }
+  .mini { padding: 5px 10px; font-size: 12.5px; }
+  main > table, .box table { display: block; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  th, td { padding: 10px 11px; }
+  td:first-child, th:first-child { padding-left: 14px; }
+  dialog.box { width: calc(100vw - 24px) !important; max-height: calc(100dvh - 40px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-name: blende !important; animation-delay: 0s !important; scroll-behavior: auto !important; }
+  .skelett i { animation: none !important; }
+  nav button:active, main button:active, dialog button:active, .aufgabe:hover { transform: none !important; }
+}
