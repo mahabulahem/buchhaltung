@@ -15,7 +15,7 @@ function nachweiseDialog(fahrt) {
     const f = (await api('/api/fahrten')).fahrten.find(x => x.id === fahrt.id);
     fahrt.anlagen = f.anlagen;
     inhaltD.replaceChildren(...f.anlagen.map(d => el('p', {},
-      el('a', { href: `/nachweis?id=${f.id}&datei=${encodeURIComponent(d)}`, target: '_blank', textContent: d }), ' ',
+      el('a', { href: `/nachweis?id=${f.id}&datei=${encodeURIComponent(d)}`, target: '_blank', textContent: d }), ' ', dateiKnoepfe(`/nachweis?id=${f.id}&datei=${encodeURIComponent(d)}`, d), ' ',
       knopf('entfernen', async () => { await api('/api/nachweis-entfernen', { id: f.id, datei: d }); await neu(); }))),
       f.anlagen.length ? '' : el('p', { className: 'klein', textContent: 'Noch keine Nachweise.' }));
   };

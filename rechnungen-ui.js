@@ -89,7 +89,8 @@ async function zeigeRechnungen() {
             if (!pfad) return;
             const a = el('a', { href: '/pdf?datei=' + encodeURIComponent(pfad), download: pfad.split('/').pop(), target: '_blank' });
             document.body.append(a); a.click(); a.remove();
-          }) : null))]),
+          }) : null,
+          r.status !== 'entwurf' && r.pdf ? knopf('PDF ansehen', async () => dateiVorschau('/pdf?datei=' + encodeURIComponent(r.pdf), r.pdf.split('/').pop())) : null))]),
         ...alte.map(e => [e.nummer, alteZeile(e)])].sort((a, b) => b[0] - a[0]).map(z => z[1])));
 }
 

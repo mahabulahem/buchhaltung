@@ -19,17 +19,58 @@ const centAus = s => {
 const zahlText = c => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
 const pdfAdresse = d => Web.pdfAdresse('/pdf?datei=' + encodeURIComponent(d));
 const pdfLink = d => el('span', {}, el('a', { href: '/pdf?datei=' + encodeURIComponent(d), target: '_blank', textContent: d }), ' ',
-  el('button', { type: 'button', className: 'mini', textContent: 'Vorschau', onclick: () => pdfVorschau(d) }));
-// PDF im Programm ansehen, bevor man sie herunterlädt.
-function pdfVorschau(d) {
-  const name = d.split('/').pop();
-  const rahmen = el('iframe', { title: 'Vorschau ' + name, style: 'width:100%;height:72vh;border:0;border-radius:6px;background:#fff' });
-  const holen = el('a', { textContent: 'Herunterladen', download: name }), fehler = el('p', { className: 'warn' });
-  const box = el('dialog', { className: 'box', style: 'width:min(920px,94vw)' }, el('b', { textContent: name }), rahmen, fehler,
-    el('p', {}, holen, ' ', el('button', { type: 'button', textContent: 'Schließen', onclick: () => box.remove() })));
+  dateiKnoepfe('/pdf?datei=' + encodeURIComponent(d), d.split('/').pop()));
+const pdfVorschau = d => dateiVorschau('/pdf?datei=' + encodeURIComponent(d), d.split('/').pop());
+
+// Neben jeder Datei: ansehen (im Programm) und herunterladen.
+const dateiTyp = n => /\.pdf$/i.test(n) ? 'application/pdf' : /\.png$/i.test(n) ? 'image/png' : /\.jpe?g$/i.test(n) ? 'image/jpeg' : /\.(gif|webp)$/i.test(n) ? 'image/' + n.split('.').pop().toLowerCase() : 'application/octet-stream';
+// Am Mac ist die Adresse der Weg zum eigenen Server. Im Web kommt die Datei aus dem OneDrive und bleibt nur im Arbeitsspeicher.
+async function dateiHolen(pfad, name) {
+  if (typeof Web === 'undefined') return { adresse: pfad };
+  const bytes = await Web.dateiBytes(pfad);
+  return { adresse: URL.createObjectURL(new Blob([bytes], { type: dateiTyp(name) })), bytes };
+}
+function dateiKnoepfe(pfad, name) {
+  const laden = async knopf => {
+    knopf.disabled = true;
+    try { const a = el('a', { href: (await dateiHolen(pfad, name)).adresse, download: name }); document.body.append(a); a.click(); a.remove(); }
+    catch (e) { alert(e.message); } finally { knopf.disabled = false; }
+  };
+  return el('span', { style: 'white-space:nowrap' },
+    el('button', { type: 'button', className: 'mini', textContent: 'Vorschau', onclick: () => dateiVorschau(pfad, name) }), ' ',
+    el('button', { type: 'button', className: 'mini', textContent: '⤓', title: 'Herunterladen', ariaLabel: name + ' herunterladen', onclick: ev => laden(ev.currentTarget) }));
+}
+function dateiVorschau(pfad, name) {
+  const inhalt = el('div', { style: 'overflow:auto;max-height:76vh;-webkit-overflow-scrolling:touch;background:#f2f2f0;border-radius:6px' }), fehler = el('p', { className: 'warn' });
+  const holen = el('a', { textContent: 'Herunterladen ⤓', download: name });
+  const box = el('dialog', { className: 'box', style: 'width:min(920px,96vw);max-width:96vw;padding:10px' },
+    el('p', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 8px' },
+      el('b', { textContent: name, style: 'overflow-wrap:anywhere' }),
+      el('span', { style: 'white-space:nowrap' }, holen, ' ', el('button', { type: 'button', textContent: 'Schließen', onclick: () => box.close() }))),
+    inhalt, fehler);
+  box.addEventListener('close', () => box.remove());
   document.body.append(box);
   box.showModal();
-  pdfAdresse(d).then(a => { rahmen.src = a; holen.href = a; }).catch(e => { fehler.textContent = e.message; });
+  inhalt.textContent = 'Wird geladen …';
+  dateiHolen(pfad, name).then(async ({ adresse, bytes }) => {
+    holen.href = adresse; inhalt.textContent = '';
+    if (dateiTyp(name).startsWith('image/')) inhalt.append(el('img', { src: adresse, alt: name, style: 'width:100%;display:block' }));
+    else if (bytes && /\.pdf$/i.test(name) && matchMedia('(pointer: coarse)').matches) await pdfSeiten(bytes, inhalt);
+    else if (/\.pdf$/i.test(name)) inhalt.append(el('iframe', { src: adresse, title: 'Vorschau ' + name, style: 'width:100%;height:74vh;border:0;background:#fff;display:block' }));
+    else inhalt.textContent = 'Für diese Dateiart gibt es keine Vorschau. Bitte herunterladen.';
+  }).catch(e => { inhalt.textContent = ''; fehler.textContent = e.message; });
+}
+// iPhone und iPad zeigen eine PDF im Rahmen nur als erste Seite. Dort wird jede Seite als Bild gezeichnet (pdf.js liegt in web/).
+async function pdfSeiten(bytes, ziel) {
+  if (!window.pdfjsLib) await new Promise((ok, nein) => document.head.append(el('script', { src: 'pdf.min.js', onload: ok, onerror: () => nein(new Error('Die Vorschau ließ sich nicht laden. Bitte herunterladen.')) })));
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const seite = await pdf.getPage(n), sicht = seite.getViewport({ scale: 2 });
+    const bild = el('canvas', { width: sicht.width, height: sicht.height, style: 'width:100%;display:block;margin:0 0 8px;background:#fff' });
+    ziel.append(bild);
+    await seite.render({ canvasContext: bild.getContext('2d'), viewport: sicht }).promise;
+  }
 }
 const feld = (platz, wert = '') => el('input', { type: 'text', placeholder: platz, value: wert, ariaLabel: platz });
 const meldung = document.getElementById('meldung');

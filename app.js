@@ -312,14 +312,19 @@
   }
 
   // Adresse einer Rechnungs-PDF für die Vorschau im Programm: die Datei kommt aus dem OneDrive und bleibt nur im Arbeitsspeicher.
-  async function pdfAdresse(pfad) {
-    const datei = new URL(pfad, location.origin).searchParams.get('datei');
-    const link = await OneDrive.downloadUrl(`${ONEDRIVE[PDFS]}/${sicher(datei)}`);
-    if (!link) throw fuerNutzer('Datei nicht gefunden im OneDrive: ' + datei);
+  // Inhalt einer Datei aus dem OneDrive (Rechnungs-PDF, Beleg oder Fahrtnachweis) für Vorschau und Herunterladen. Sie bleibt nur im Arbeitsspeicher.
+  async function dateiBytes(pfad) {
+    const url = new URL(pfad, location.origin), q = Object.fromEntries(url.searchParams);
+    const ort = url.pathname === '/beleg' ? `${ONEDRIVE[BELEGE]}/${sicher(q.datei)}`
+      : url.pathname === '/nachweis' ? `${ONEDRIVE[DATEN]}/Fahrtbelege/${sicher(q.id)}/${sicher(q.datei)}`
+      : `${ONEDRIVE[PDFS]}/${sicher(q.datei)}`;
+    const link = await OneDrive.downloadUrl(ort);
+    if (!link) throw fuerNutzer('Datei nicht gefunden im OneDrive: ' + q.datei);
     const antwort = await fetch(link);
     if (!antwort.ok) throw fuerNutzer('Die Datei ließ sich nicht laden. Bitte noch einmal versuchen.');
-    return URL.createObjectURL(new Blob([await antwort.arrayBuffer()], { type: 'application/pdf' }));
+    return antwort.arrayBuffer();
   }
+  const pdfAdresse = async pfad => URL.createObjectURL(new Blob([await dateiBytes(pfad)], { type: 'application/pdf' }));
 
   const melden = e => { const m = document.getElementById('meldung'); m.textContent = e.message; scrollTo(0, 0); };
 
@@ -341,7 +346,7 @@
   }
 
   window.Web = {
-    api, vorschau, pdfAdresse,
+    api, vorschau, pdfAdresse, dateiBytes,
     zeichen: pfad => zeichen(pfad),
     oeffnen: pfad => { try { return Promise.resolve(oeffnen(pfad)).catch(melden); } catch (e) { melden(e); } },
     holen: async () => { throw spaeter(); },

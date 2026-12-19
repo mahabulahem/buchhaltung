@@ -74,7 +74,7 @@ async function zeigeAusgaben() {
 
   inhalt.replaceChildren(
     typeof Web === 'undefined' ? ablage : fotoEingang,
-    ...d.eingang.map(x => el('div', { className: 'box' }, 'Neuer Beleg im Eingang: ', el('a', { href: '/beleg?datei=' + encodeURIComponent('_Eingang/' + x.name), target: '_blank', textContent: x.name }), ' ',
+    ...d.eingang.map(x => el('div', { className: 'box' }, 'Neuer Beleg im Eingang: ', el('a', { href: '/beleg?datei=' + encodeURIComponent('_Eingang/' + x.name), target: '_blank', textContent: x.name }), ' ', dateiKnoepfe('/beleg?datei=' + encodeURIComponent('_Eingang/' + x.name), x.name), ' ',
       typeof Web === 'undefined'
         ? knopf('Erfassen', async () => { id = null; eingang = x.name; datei.disabled = true; fuellen({ ...x, name: undefined }, 'Beleg wird gelesen …'); gelesen(await api('/api/analyse', { eingang: x.name }), x.name); })
         : el('a', { className: 'klein', href: 'http://localhost:4750', target: '_blank', textContent: 'im Mac-Programm auslesen →' }))),
@@ -93,7 +93,7 @@ async function zeigeAusgaben() {
         el('td', {}, a.haendler, el('div', { className: 'klein', textContent: [a.auftraggeber, a.notiz].filter(Boolean).join(' · ') })),
         el('td', { textContent: a.kategorie }),
         el('td', { textContent: euro(a.betragCent) }),
-        el('td', {}, a.beleg ? el('a', { href: '/beleg?datei=' + encodeURIComponent(a.beleg), target: '_blank', textContent: 'ansehen' }) : null,
+        el('td', {}, a.beleg ? el('span', {}, el('a', { href: '/beleg?datei=' + encodeURIComponent(a.beleg), target: '_blank', textContent: 'ansehen' }), ' ', dateiKnoepfe('/beleg?datei=' + encodeURIComponent(a.beleg), a.beleg.split('/').pop())) : null,
           a.belegFehlt ? el('span', { className: 'warn', textContent: ' fehlt' }) : null),
         el('td', {}, a.rechnung ? el('div', { className: 'klein', textContent: `auf Rechnung: ${a.rechnung}` }) : null,
           (typeof Web === 'undefined' && a.beleg && (!a.betragCent || !a.haendler))
