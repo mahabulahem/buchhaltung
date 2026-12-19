@@ -1140,7 +1140,7 @@ module.exports = { html, pdf };
   };
   const fertig = {};
   const prozess = { env: {}, hrtime: { bigint: () => BigInt(Date.now()) } };
-  const puffer = { isBuffer: () => false, from: () => { throw window.Ablage.nurLesen(); } };
+  const puffer = { isBuffer: x => x instanceof Uint8Array, from: (d, enc) => { if (enc === 'base64') { const b = atob(d); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; } return new TextEncoder().encode(String(d)); } };
   function require(name) {
     if (name === 'fs') return window.Ablage.fs;
     if (name === 'path') return window.Ablage.path;

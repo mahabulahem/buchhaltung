@@ -76,19 +76,21 @@
     },
     writeFileSync(p, inhalt) {
       const datei = norm(p), alt = eintraege.get(datei);
-      if (typeof inhalt !== 'string') throw nurLesen(); // Bilder und PDFs folgen in einer späteren Stufe
       merken(datei);
-      eintraege.set(datei, { ...alt, ordner: false, text: inhalt, neu: !alt || alt.neu });
+      const binaer = typeof inhalt !== 'string'; // Bilder (Belege) kommen als Uint8Array
+      eintraege.set(datei, { ...alt, ordner: false, text: binaer ? undefined : inhalt, bytes: binaer ? inhalt : undefined, neu: !alt || alt.neu });
     },
     copyFileSync(von, nach) {
       if (eintraege.has(norm(nach))) throw new Error(`Datei gibt es schon: ${nach}`);
-      fs.writeFileSync(nach, fs.readFileSync(von));
+      const e = eintraege.get(norm(von));
+      if (e && e.bytes != null) { merken(norm(nach)); eintraege.set(norm(nach), { ordner: false, bytes: e.bytes, neu: true }); }
+      else fs.writeFileSync(nach, fs.readFileSync(von));
     },
     // Das Programm schreibt erst "name.tmp" und benennt dann um: Im OneDrive wird daraus ein einziges Ersetzen.
     renameSync(von, nach) {
-      const quelle = norm(von), ziel = norm(nach), alt = eintraege.get(ziel);
+      const quelle = norm(von), ziel = norm(nach), alt = eintraege.get(ziel), q = eintraege.get(quelle);
       merken(ziel);
-      eintraege.set(ziel, { ...alt, ordner: false, text: fs.readFileSync(quelle), neu: !alt || alt.neu });
+      eintraege.set(ziel, { ...alt, ordner: false, text: q?.text, bytes: q?.bytes, neu: !alt || alt.neu });
       eintraege.delete(quelle);
       vorgang.splice(vorgang.indexOf(quelle), 1);
     },
@@ -160,8 +162,8 @@
         for (const p of geaendert) {
           const e = eintraege.get(p);
           if (e.ordner) await OneDrive.ordnerAnlegen(onedrivePfad(path.dirname(p)), path.basename(p));
-          else if (e.neu) Object.assign(e, await OneDrive.anlegen(onedrivePfad(p), e.text));
-          else Object.assign(e, await OneDrive.ersetzen(e.id, e.etag, e.text));
+          else if (e.neu) Object.assign(e, await OneDrive.anlegen(onedrivePfad(p), e.text ?? e.bytes));
+          else Object.assign(e, await OneDrive.ersetzen(e.id, e.etag, e.text ?? e.bytes));
           e.neu = false;
         }
       } catch (fehler) {
@@ -237,10 +239,13 @@
     // Kostenvoranschläge (ohne PDF).
     '/api/angebot': b => ({ id: L('angebote').angebotSpeichern(DATEN, b).id }),
     '/api/angebot-loeschen': b => L('angebote').angebotLoeschen(DATEN, b.id),
-    // Fahrtenbuch und Ausgaben-Kategorien.
+    // Fahrtenbuch.
     '/api/fahrt': b => { L('fahrten').neu(DATEN, b); },
     '/api/fahrt-storno': b => L('fahrten').stornieren(DATEN, b),
     '/api/fahrzeug': b => L('fahrten').fahrzeugSpeichern(DATEN, b),
+    // Ausgaben (Beleg-Foto wird als Bild ins OneDrive geladen).
+    '/api/ausgabe': b => L('ausgaben').ausgabeSpeichern(DATEN, BELEGE, b),
+    '/api/ausgabe-loeschen': b => L('ausgaben').ausgabeLoeschen(DATEN, b.id),
     '/api/kategorie': b => L('ausgaben').kategorieNeu(DATEN, b.name),
   };
 
@@ -397,6 +402,11 @@
       box.onclick = e => { if (e.target === box) zu(); };   // Tippen neben das Blatt schließt es
       box.oncancel = e => { e.preventDefault(); zu(); };
       box.onclose = () => box.remove();
+      // Nach unten ziehen schließt das Blatt (iPhone-Prinzip); auf Knöpfen nicht, damit Tippen bleibt.
+      let sy = null;
+      box.addEventListener('touchstart', e => { sy = e.target.closest('button') ? null : e.touches[0].clientY; if (sy != null) box.style.transition = 'none'; }, { passive: true });
+      box.addEventListener('touchmove', e => { if (sy == null) return; const dy = e.touches[0].clientY - sy; box.style.transform = dy > 0 ? `translateY(${dy}px)` : ''; }, { passive: true });
+      box.addEventListener('touchend', e => { if (sy == null) return; const dy = e.changedTouches[0].clientY - sy; sy = null; box.style.transition = ''; box.style.transform = ''; if (dy > 90) zu(); }, { passive: true });
       document.body.append(box);
       box.showModal();
     }

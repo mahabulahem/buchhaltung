@@ -52,7 +52,8 @@ window.OneDrive = (() => {
 
   // Legt eine neue Datei an. Gibt es sie schon, wird nichts überschrieben (Fehler).
   async function anlegen(pfad, inhalt) {
-    const res = await senden(`${WURZEL}:/${kodiert(pfad)}:/content?@microsoft.graph.conflictBehavior=fail`, { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: inhalt });
+    const binaer = typeof inhalt !== 'string';   // Bilder (Belege) kommen als Uint8Array
+    const res = await senden(`${WURZEL}:/${kodiert(pfad)}:/content?@microsoft.graph.conflictBehavior=fail`, { method: 'PUT', headers: { 'Content-Type': binaer ? 'application/octet-stream' : 'text/plain' }, body: binaer ? new Blob([inhalt]) : inhalt });
     if (!res.ok) throw new Error(`Datei konnte nicht angelegt werden (${res.status}): ${pfad}`);
     const e = await res.json();
     return { id: e.id, etag: e.eTag };
