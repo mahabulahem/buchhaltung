@@ -12,12 +12,13 @@ async function zeigeAusgaben() {
   const [d, re] = [await api('/api/ausgaben'), await api('/api/rechnungen')];
   const f = {
     datum: feld('TT.MM.JJJJ', heute()), betrag: feld('Betrag €'), haendler: feld('Händler'),
-    kategorie: el('input', { type: 'text', placeholder: 'wählen oder neu eingeben', ariaLabel: 'Kategorie', list: 'kat-liste', autocomplete: 'off' }),
+    kategorie: el('input', { type: 'text', placeholder: 'wählen oder neu eingeben', ariaLabel: 'Kategorie', autocomplete: 'off' }),
     zahlungsart: auswahl(['Karte', 'Bar', 'Überweisung', 'Lastschrift', 'PayPal'].map(z => [z, z]), 'Karte', 'Zahlungsart'),
     auftraggeber: auswahl([['', '—'], ...re.kunden.map(k => [k.name, k.name])], '', 'Auftraggeber'),
     notiz: feld('Notiz'),
     projekt: auswahl(re.projekte.map(p => [p.id, p.name]), projektFilter() || re.projekte[0].id, 'Projekt'),
   };
+  f.kategorie.setAttribute('list', 'kat-liste'); // "list" ist eine readonly-Property – nur als Attribut setzen
   const datei = el('input', { type: 'file', accept: '.pdf,.jpg,.jpeg,.png,.heic,.xml' });
   let id = null, eingang = null;
   const hinweis = el('p', { className: 'warn' });
