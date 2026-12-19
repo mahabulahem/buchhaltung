@@ -1130,6 +1130,8 @@ function html(r, k, a) {
     .filter(Boolean).map(([a_, b]) => `<tr><td>${h(a_)}</td><td>${h(b)}</td></tr>`).join('');
 
   const rolle = a.untertitel ? `<span class="rolle">${h(a.untertitel)}</span>` : '';
+  // „Ansprechpartner(in): Name" → „z. Hd. Name" (nur Anzeige; die Daten bleiben unverändert)
+  const ansprech = k.ansprechperson ? 'z. Hd. ' + k.ansprechperson.replace(/^\s*Ansprechpartner(in)?\s*:?\s*/i, '').trim() : '';
   const kopf = `<div class="kopf"><b>${h(a.name)}${rolle}</b><div>${h(a.strasse)}, ${h(a.ort)}<br>${[k.absenderEmail, a.mobil].filter(Boolean).map(h).join(' · ')}</div></div>`;
   const fuss = `<div><b>${h(a.name)}${rolle}</b>${h(a.strasse)}, ${h(a.ort)}<br>St.-Nr.: ${h(a.steuernummer)}</div>
     <div><b>Kontakt</b>${h(k.absenderEmail)}<br>Mobil: ${h(a.mobil)}</div>
@@ -1182,7 +1184,7 @@ function html(r, k, a) {
   ${r.nummer ? '' : '<div class="wasser">ENTWURF</div>'}
   <footer>${fuss}</footer>
   <table class="seite"><thead><tr><td>${kopf}</td></tr></thead><tfoot><tr><td><div class="platz"></div></td></tr></tfoot><tbody><tr><td>
-  <div class="adresse"><div><div class="an">An</div>${zeilen(k.anschrift)}${k.ansprechperson ? '<br>' + h(k.ansprechperson) : ''}</div><table class="meta">${meta}</table></div><h1>${art}</h1>
+  <div class="adresse"><div><div class="an">An</div>${zeilen(k.anschrift)}${ansprech ? '<br>' + h(ansprech) : ''}</div><table class="meta">${meta}</table></div><h1>${art}</h1>
   ${r.anrede ? `<p>${h(r.anrede)}</p>` : ''}${r.einleitung ? `<p>${zeilen(r.einleitung)}</p>` : ''}
   <table class="pos${tabelle ? ' tab' : ''}"><thead><tr>${spalten.map(([s, klasse]) => `<th${klasse ? ` class="${klasse}"` : ''}>${s}</th>`).join('')}</tr></thead><tbody>${positionen}</tbody></table>
   <div class="ende">
