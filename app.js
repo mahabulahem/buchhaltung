@@ -420,7 +420,7 @@
       const b = e.target.closest('button');
       if (!b || sperre) return;
       const aktiv = nav.querySelector('button.aktiv');
-      if (aktiv && aktiv !== b) { stapel.push(aktiv); vor = []; if (stapel.length > 50) stapel.shift(); }
+      if (aktiv && aktiv !== b) { stapel.push(aktiv); vor = []; if (stapel.length > 50) stapel.shift(); dbg.textContent = `NAV ${aktiv.id}→${b.id} st=${stapel.length}`; }
     }, true);
     const klick = b => { sperre = true; b.click(); sperre = false; };
     // Ziel-Aktion je Richtung; null = in diese Richtung gibt es nichts (Anzeiger wird dann „leer").
@@ -485,7 +485,7 @@
       const dx = e.changedTouches[0].clientX - x0;
       x0 = null;
       const ausgeloest = weg(dx) >= SCHWELLE && !!aktion;
-      dbg.textContent = `TE dx=${Math.round(dx)} → ${ausgeloest ? 'LOS' : 'nix'}`;
+      dbg.textContent = `TE dx=${Math.round(dx)} akt=${!!aktion} st=${stapel.length} vr=${vor.length} → ${ausgeloest ? 'LOS' : 'nix'}`;
       if (ausgeloest) { aktion(); inhaltLoesen(false); } else inhaltLoesen(true);
       wegZeiger();
     }, { passive: true });
