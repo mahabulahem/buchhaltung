@@ -111,3 +111,5 @@ html:not([data-farbe]) aside { --linie: #ffffff26; --akzent: #d8c388; --auf-akze
 html:not([data-farbe]) aside > b { font: 600 17px Georgia, 'Times New Roman', serif; color: #b9a779; }
 html:not([data-farbe]) h1, html:not([data-farbe]) h2 { color: var(--akzent); }
 html:not([data-farbe]) th { background: var(--akzent-hauch); color: var(--akzent); border-bottom: 1.5px solid var(--akzent); }
+
+.nurbild { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 30px; padding: 0 8px; vertical-align: middle; }

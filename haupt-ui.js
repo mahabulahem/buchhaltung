@@ -22,6 +22,15 @@ const pdfLink = d => el('span', {}, el('a', { href: '/pdf?datei=' + encodeURICom
   dateiKnoepfe('/pdf?datei=' + encodeURIComponent(d), d.split('/').pop()));
 const pdfVorschau = d => dateiVorschau('/pdf?datei=' + encodeURIComponent(d), d.split('/').pop());
 
+// Knöpfe nur mit Bild: Auge = ansehen, Pfeil = herunterladen. Der Name steht für Vorleser und als Hinweis beim Zeigen dabei.
+const BILD = { auge: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', laden: '<path d="M12 3v12m0 0l-5-5m5 5l5-5M4 20h16"/>' };
+function bildKnopf(art, titel, aktion) {
+  const k = el('button', { type: 'button', className: 'mini nurbild', title: titel, ariaLabel: titel, onclick: () => tun(k, aktion) });
+  k.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BILD[art]}</svg>`;
+  return k;
+}
+// Datei über einen unsichtbaren Link speichern.
+function speichernAls(adresse, name) { const a = el('a', { href: adresse, download: name }); document.body.append(a); a.click(); a.remove(); }
 // Neben jeder Datei: ansehen (im Programm) und herunterladen.
 const dateiTyp = n => /\.pdf$/i.test(n) ? 'application/pdf' : /\.png$/i.test(n) ? 'image/png' : /\.jpe?g$/i.test(n) ? 'image/jpeg' : /\.(gif|webp)$/i.test(n) ? 'image/' + n.split('.').pop().toLowerCase() : 'application/octet-stream';
 // Am Mac ist die Adresse der Weg zum eigenen Server. Im Web kommt die Datei aus dem OneDrive und bleibt nur im Arbeitsspeicher.
@@ -36,9 +45,8 @@ function dateiKnoepfe(pfad, name) {
     try { const a = el('a', { href: (await dateiHolen(pfad, name)).adresse, download: name }); document.body.append(a); a.click(); a.remove(); }
     catch (e) { alert(e.message); } finally { knopf.disabled = false; }
   };
-  return el('span', { style: 'white-space:nowrap' },
-    el('button', { type: 'button', className: 'mini', textContent: 'Vorschau', onclick: () => dateiVorschau(pfad, name) }), ' ',
-    el('button', { type: 'button', className: 'mini', textContent: 'Herunterladen', ariaLabel: name + ' herunterladen', onclick: ev => laden(ev.currentTarget) }));
+  const runter = bildKnopf('laden', name + ' herunterladen', () => laden(runter));
+  return el('span', { style: 'white-space:nowrap' }, bildKnopf('auge', name + ' ansehen', () => dateiVorschau(pfad, name)), ' ', runter);
 }
 function dateiVorschau(pfad, name) {
   const inhalt = el('div', { style: 'overflow:auto;max-height:76vh;-webkit-overflow-scrolling:touch;background:#f2f2f0;border-radius:6px' }), fehler = el('p', { className: 'warn' });

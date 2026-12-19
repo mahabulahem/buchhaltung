@@ -66,16 +66,15 @@ async function zeigeRechnungen() {
         el('td', { textContent: r.datum }),
         el('td', { textContent: euro(r.positionen.reduce((s, p) => s + Math.round(p.satzCent * p.anzahl), 0)) }),
         el('td', {},
-          el('a', { href: '/vorschau?id=' + r.id, target: '_blank', textContent: 'Vorschau ' }),
-          r.status !== 'entwurf' ? knopf('Herunterladen', async () => {
+          bildKnopf('auge', 'Ansehen', async () => r.pdf ? dateiVorschau('/pdf?datei=' + encodeURIComponent(r.pdf), r.pdf.split('/').pop())
+            : typeof Web !== 'undefined' ? Web.oeffnen('/vorschau?id=' + r.id) : window.open('/vorschau?id=' + r.id, '_blank')),
+          r.status !== 'entwurf' ? bildKnopf('laden', 'Herunterladen', async () => {
             let pfad = r.pdf;
-            if (!pfad && typeof Web !== 'undefined') return Web.oeffnen('/vorschau?id=' + r.id); // Web ohne gespeicherte PDF: zum Drucken öffnen
+            if (!pfad && typeof Web !== 'undefined') return Web.pdfLaden(r.id);   // ohne Mac: die PDF entsteht hier im Browser
             if (!pfad) { await api('/api/pdf', { id: r.id }); pfad = (await api('/api/rechnungen')).rechnungen.find(x => x.id === r.id)?.pdf; }
             if (!pfad) return;
-            const a = el('a', { href: (await dateiHolen('/pdf?datei=' + encodeURIComponent(pfad), pfad.split('/').pop())).adresse, download: pfad.split('/').pop() });
-            document.body.append(a); a.click(); a.remove();
+            speichernAls((await dateiHolen('/pdf?datei=' + encodeURIComponent(pfad), pfad.split('/').pop())).adresse, pfad.split('/').pop());
           }) : null,
-          r.status !== 'entwurf' && r.pdf ? knopf('PDF ansehen', async () => dateiVorschau('/pdf?datei=' + encodeURIComponent(r.pdf), r.pdf.split('/').pop())) : null,
           r.status === 'entwurf'
             ? knopf('Bearbeiten', async () => bearbeiten(d, r, await weiterberechenbar()))
             : (!r.stornoVon ? knopf('Bearbeiten', async () => {
@@ -216,13 +215,18 @@ async function zeigeAngebote() {
         el('td', { textContent: a.datum }),
         el('td', { textContent: euro(a.positionen.reduce((s, p) => s + Math.round(p.satzCent * p.anzahl), 0)) }),
         el('td', {},
-          el('a', { href: '/vorschau?id=' + a.id, target: '_blank', textContent: 'Vorschau ' }),
+          bildKnopf('auge', 'Ansehen', async () => a.pdf ? dateiVorschau('/pdf?datei=' + encodeURIComponent(a.pdf), a.pdf.split('/').pop())
+            : typeof Web !== 'undefined' ? Web.oeffnen('/vorschau?id=' + a.id) : window.open('/vorschau?id=' + a.id, '_blank')),
+          bildKnopf('laden', 'Herunterladen', async () => {
+            if (!a.pdf && typeof Web !== 'undefined') return Web.pdfLaden(a.id);
+            if (!a.pdf) { await api('/api/angebot-pdf', { id: a.id }); return zeigeAngebote(); }   // am Mac: Datei anlegen, danach ist sie hier abrufbar
+            speichernAls((await dateiHolen('/pdf?datei=' + encodeURIComponent(a.pdf), a.pdf.split('/').pop())).adresse, a.pdf.split('/').pop());
+          }),
           knopf('Bearbeiten', async () => neu(a)),
           knopf('In Rechnung umwandeln', async () => bearbeiten(d, { kunde: a.kunde, datum: heute(), anrede: a.anrede, einleitung: a.einleitung, positionen: a.positionen }, await weiterberechenbar())),
           knopf('Löschen', async () => {
             if (confirm(`${a.nummer} löschen? Ein schon erzeugtes PDF bleibt im Ordner.`)) { await api('/api/angebot-loeschen', { id: a.id }); await zeigeAngebote(); }
-          }),
-          a.pdf ? pdfLink(a.pdf) : null)))));
+          }))))));
 }
 
 async function zeigeKunden() {

@@ -345,8 +345,21 @@
     return L('vorlage').html(r, s.kunden.find(k => k.id === r.kunde), s.absender);
   }
 
+  // Rechnung oder Kostenvoranschlag ohne Mac als PDF-Datei erzeugen und herunterladen (pdf-bauen.js zeichnet dieselbe Vorlage).
+  async function pdfLaden(id) {
+    const RE = L('rechnungen'), KV = L('angebote'), s = RE.stammdaten(DATEN), kv = id.startsWith('kv');
+    const r = kv ? { ...KV.finden(KV.laden(DATEN), id), angebot: true } : RE.finden(RE.alle(DATEN), id);
+    const k = r.kundeStand || s.kunden.find(x => x.id === r.kunde);
+    if (!window.PdfBauen) await new Promise((ok, nein) => document.head.append(Object.assign(document.createElement('script'), { src: 'pdf-bauen.js', onload: ok, onerror: () => nein(fuerNutzer('Die PDF ließ sich nicht erzeugen. Bitte Seite neu laden.')) })));
+    const blob = await PdfBauen.datei(L('vorlage').html(r, k, r.absenderStand || s.absender));
+    const name = kv ? `${r.nummer} – ${k.kurz || k.name}.pdf`.replace(/[/\\:]/g, '-') : RE.dateiname(r, k);
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
   window.Web = {
-    api, vorschau, pdfAdresse, dateiBytes,
+    api, vorschau, pdfAdresse, dateiBytes, pdfLaden,
     zeichen: pfad => zeichen(pfad),
     oeffnen: pfad => { try { return Promise.resolve(oeffnen(pfad)).catch(melden); } catch (e) { melden(e); } },
     holen: async () => { throw spaeter(); },
