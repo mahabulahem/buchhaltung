@@ -544,7 +544,8 @@ function ausgabeSpeichern(ordner, belege, e) {
   a.betragCent = e.betragCent;
   if (!R.istDatum(a.datum)) throw R.fehler('Datum bitte als TT.MM.JJJJ angeben.');
   if (!Number.isInteger(a.betragCent) || a.betragCent <= 0) throw R.fehler('Bitte den Betrag angeben.');
-  if (!db.kategorien.includes(a.kategorie)) throw R.fehler('Bitte eine Kategorie wählen.');
+  if (!a.kategorie) throw R.fehler('Bitte eine Kategorie wählen oder eingeben.');
+  if (!db.kategorien.includes(a.kategorie)) db.kategorien.push(a.kategorie); // neu eingetippte Kategorie merken
 
   let ausEingang = null;
   if (e.beleg?.base64) {

@@ -12,7 +12,7 @@ async function zeigeAusgaben() {
   const [d, re] = [await api('/api/ausgaben'), await api('/api/rechnungen')];
   const f = {
     datum: feld('TT.MM.JJJJ', heute()), betrag: feld('Betrag €'), haendler: feld('Händler'),
-    kategorie: auswahl([['', '— wählen —'], ...d.kategorien.map(k => [k, k])], '', 'Kategorie'),
+    kategorie: el('input', { type: 'text', placeholder: 'wählen oder neu eingeben', ariaLabel: 'Kategorie', list: 'kat-liste', autocomplete: 'off' }),
     zahlungsart: auswahl(['Karte', 'Bar', 'Überweisung', 'Lastschrift', 'PayPal'].map(z => [z, z]), 'Karte', 'Zahlungsart'),
     auftraggeber: auswahl([['', '—'], ...re.kunden.map(k => [k.name, k.name])], '', 'Auftraggeber'),
     notiz: feld('Notiz'),
@@ -79,12 +79,10 @@ async function zeigeAusgaben() {
         : el('a', { className: 'klein', href: 'http://localhost:4750', target: '_blank', textContent: 'im Mac-Programm auslesen →' }))),
     el('div', { className: 'box' }, hinweis,
       el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Datum', f.datum), beschriftet('Betrag', f.betrag), beschriftet('Händler', f.haendler),
-        beschriftet('Projekt', f.projekt), beschriftet('Kategorie', f.kategorie), beschriftet('Zahlungsart', f.zahlungsart), beschriftet('Auftraggeber (optional)', f.auftraggeber), beschriftet('Notiz', f.notiz), beschriftet('Beleg (Foto/PDF)', datei)),
-      el('p', { className: 'klein', textContent: 'Fahrten mit dem eigenen Auto bitte nur im Fahrtenbuch erfassen (0,30 € je km decken Tanken usw. ab).' }),
-      el('p', {}, speichern, ' ', knopf('Neue Kategorie', async () => {
-        const n = prompt('Name der neuen Kategorie:');
-        if (n) { await api('/api/kategorie', { name: n }); await zeigeAusgaben(); }
-      }))),
+        beschriftet('Projekt', f.projekt), beschriftet('Kategorie', f.kategorie), beschriftet('Zahlungsart', f.zahlungsart), beschriftet('Auftraggeber (optional)', f.auftraggeber), beschriftet('Notiz', f.notiz), beschriftet('Beleg (Foto/PDF)', datei),
+        el('datalist', { id: 'kat-liste' }, ...d.kategorien.map(k => el('option', { value: k })))),
+      el('p', { className: 'klein', textContent: 'Kategorie: aus der Liste wählen oder einfach neu eintippen. Fahrten mit dem eigenen Auto bitte nur im Fahrtenbuch erfassen (0,30 € je km decken Tanken usw. ab).' }),
+      el('p', {}, speichern)),
     el('p', {}, el('b', { textContent: `${liste.length} Ausgaben · ${euro(liste.reduce((s, a) => s + a.betragCent, 0))}` }),
       ohne ? el('span', { className: 'warn', textContent: ` · ${ohne} ohne Beleg` }) : null,
       zuLesen ? el('span', { className: 'klein', textContent: ` · ${zuLesen} Beleg(e) vom iPhone zum Auslesen` }) : null),
