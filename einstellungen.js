@@ -2,9 +2,11 @@
 // Sie gelten für dieses Gerät und liegen im Speicher des Browsers; mit den Rechnungsdaten haben sie nichts zu tun.
 // Arabisch übersetzt nur die Oberfläche. Rechnungen, PDFs und alles, was ans Finanzamt geht, bleiben deutsch.
 window.Einstellungen = (() => {
-  const VORGABE = { sprache: 'de', modus: 'auto', farbe: 'tiefsee', bewegung: 'lebhaft', schrift: 'normal', start: 'tab-start' };
+  const VORGABE = { sprache: 'de', modus: 'auto', farbe: 'orient', bewegung: 'lebhaft', schrift: 'normal', start: 'tab-start' };
   let e = { ...VORGABE };
   try { e = { ...VORGABE, ...JSON.parse(localStorage.getItem('einstellungen') || '{}') }; } catch { /* Speicher nicht verfügbar: Vorgaben gelten */ }
+  // Einmalig: Die neue Farbwelt „Orient“ (wie die Rechnung) wird zur Auswahl; wer danach eine andere wählt, behält sie.
+  if (!e.orient) { e.farbe = 'orient'; e.orient = 1; try { localStorage.setItem('einstellungen', JSON.stringify(e)); } catch { /* gilt dann nur bis zum Schließen */ } }
   const html = document.documentElement;
   function anwenden() {
     html.dataset.modus = e.modus; html.dataset.farbe = e.farbe; html.dataset.bewegung = e.bewegung; html.dataset.schrift = e.schrift;
@@ -124,7 +126,7 @@ window.Einstellungen = (() => {
   const neu = (tag, attrs = {}, ...kinder) => { const x = Object.assign(document.createElement(tag), attrs); x.append(...kinder.filter(k => k != null)); return x; };
   const bild = pfad => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', pfad); s.append(p); return s; };
   const RAD = 'M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M14 4v4M6 10v4M16 16v4';
-  const FARBEN = [['tiefsee', 'Tiefsee', '#0b1420', '#37d6c3'], ['smaragd', 'Smaragd', '#0a1a13', '#e3b955'], ['violett', 'Violett', '#100e20', '#b39dff'], ['koralle', 'Koralle', '#1b1110', '#ff8f73']];
+  const FARBEN = [['orient', 'Orient', '#054239', '#d8c388'], ['tiefsee', 'Tiefsee', '#0b1420', '#37d6c3'], ['smaragd', 'Smaragd', '#0a1a13', '#e3b955'], ['violett', 'Violett', '#100e20', '#b39dff'], ['koralle', 'Koralle', '#1b1110', '#ff8f73']];
 
   function wahl(name, werte, nachher) {
     const reihe = neu('div', { className: 'wahl', role: 'group' });
