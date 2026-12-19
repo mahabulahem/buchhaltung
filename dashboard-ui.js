@@ -1,8 +1,9 @@
 // Erzeugt von web-bauen.js – nicht von Hand ändern.
 // Startseite: was ist offen, wie läuft das Jahr.
 async function zeigeDashboard() {
-  titel('Übersicht');
-  const d = await api('/api/dashboard');
+  const proj = projektFilter();
+  titel('Übersicht' + (proj ? ' · ' + projektWahl.options[projektWahl.selectedIndex].text : ''));
+  const d = await api('/api/dashboard?projekt=' + encodeURIComponent(proj));
   const gehe = id => () => document.getElementById(id).click();
   const zahlZeile = (name, wert, zusatz) => el('div', {}, el('span', { textContent: name }), el('strong', { textContent: wert }), el('small', { textContent: zusatz }));
   const summeOffen = d.offen.reduce((s, x) => s + x.betragCent, 0), spaet = d.offen.filter(x => x.ueberfaellig).length;
@@ -28,9 +29,10 @@ async function zeigeDashboard() {
       el('section', { className: 'box breit' }, el('h2', { textContent: `Monate ${d.jahr}` }), monatsDiagramm(d.monate)),
       el('section', { className: 'box' }, el('h2', { textContent: 'Zu erledigen' }),
         ...(aufgaben.length ? aufgaben.map(([n, text, ziel]) => el('button', { type: 'button', className: 'aufgabe', onclick: gehe(ziel) }, el('b', { textContent: n }), ' ' + text)) : [el('p', { className: 'klein', textContent: 'Nichts offen.' })]),
-        el('h2', { textContent: 'Kleinunternehmergrenze' }),
-        el('div', { className: 'balken' + (anteil > 80 ? ' knapp' : ''), role: 'img', ariaLabel: `${Math.round(anteil)} Prozent` }, el('i', { style: `width:${anteil}%` })),
-        el('p', { className: 'klein', textContent: `${euro(d.grenze.laufend)} von ${euro(d.grenze.grenzeVorjahr)} eingegangen` }))),
+        ...(proj ? [] : [
+          el('h2', { textContent: 'Kleinunternehmergrenze' }),
+          el('div', { className: 'balken' + (anteil > 80 ? ' knapp' : ''), role: 'img', ariaLabel: `${Math.round(anteil)} Prozent` }, el('i', { style: `width:${anteil}%` })),
+          el('p', { className: 'klein', textContent: `${euro(d.grenze.laufend)} von ${euro(d.grenze.grenzeVorjahr)} eingegangen` })]))),
     el('section', { className: 'box' }, el('h2', { textContent: 'Offene Rechnungen' }),
       d.offen.length ? el('table', {}, el('tr', {}, ...['Nr.', 'Auftraggeber', 'Datum', 'Betrag', ''].map((t, i) => el('th', { textContent: t, className: i === 3 ? 'z' : '' }))),
         ...d.offen.map(x => el('tr', {}, el('td', { textContent: x.nummer }), el('td', { textContent: x.auftraggeber }), el('td', { textContent: x.datum }),

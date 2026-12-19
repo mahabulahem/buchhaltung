@@ -212,7 +212,7 @@
 
   const LESEN = {
     '/api/stand': stand,
-    '/api/dashboard': () => L('dashboard').dashboard(DATEN, BELEGE),
+    '/api/dashboard': q => L('dashboard').dashboard(DATEN, BELEGE, new Date(), q.projekt || ''),
     '/api/rechnungen': rechnungsdaten,
     '/api/fahrten': fahrten,
     '/api/ausgaben': () => L('ausgaben').uebersicht(DATEN, BELEGE),

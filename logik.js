@@ -876,13 +876,16 @@ const KATEGORIE_ZEILE = {
 const jahrVon = d => Number(d.split('.')[2]);
 const monatVon = d => Number(d.split('.')[1]);
 
-function rechnen(ordner, belege, { jahr, telefonProzent = 20, homeofficeTage = 0 }) {
+function rechnen(ordner, belege, { jahr, telefonProzent = 20, homeofficeTage = 0, projekt = '' }) {
   jahr = Number(jahr);
   const s = RE.stammdaten(ordner);
   const art = id => s.projekte.find(p => p.id === id)?.art || 'freiberuflich';
-  const kundenArt = name => art(s.kunden.find(k => k.name === name)?.projekt);
+  const projektVon = name => s.kunden.find(k => k.name === name)?.projekt;
+  // Ohne Projektfilter: alle freiberuflichen (wie bisher, für die EÜR). Mit Projektfilter: nur dieses Projekt.
+  const nimmtKunde = name => projekt ? projektVon(name) === projekt : art(projektVon(name)) === 'freiberuflich';
+  const nimmtProjekt = id => projekt ? id === projekt : art(id) === 'freiberuflich';
   const eintraege = Object.values(R.laden(ordner)?.nummern || {});
-  const bezahlt = eintraege.filter(e => e.bezahlt && kundenArt(e.auftraggeber) === 'freiberuflich');
+  const bezahlt = eintraege.filter(e => e.bezahlt && nimmtKunde(e.auftraggeber));
   const einnahmenJahr = j => bezahlt.filter(e => jahrVon(e.bezahlt) === j).reduce((x, e) => x + e.bezahltCent, 0);
 
   const zeilen = {}, monate = Array.from({ length: 12 }, () => ({ einnahmen: 0, ausgaben: 0 })), hinweise = [], posten = [];
@@ -893,7 +896,7 @@ function rechnen(ordner, belege, { jahr, telefonProzent = 20, homeofficeTage = 0
   };
   for (const e of bezahlt) if (jahrVon(e.bezahlt) === jahr) buchen(12, e.bezahltCent, e.bezahlt, `Rechnung ${e.nummer} ${e.auftraggeber}`);
 
-  const ausgaben = A.uebersicht(ordner, belege).ausgaben.filter(a => jahrVon(a.datum) === jahr && art(a.projekt) === 'freiberuflich');
+  const ausgaben = A.uebersicht(ordner, belege).ausgaben.filter(a => jahrVon(a.datum) === jahr && nimmtProjekt(a.projekt));
   let tanken = 0;
   for (const a of ausgaben) {
     const name = `${a.kategorie}: ${a.haendler}`;
@@ -908,7 +911,7 @@ function rechnen(ordner, belege, { jahr, telefonProzent = 20, homeofficeTage = 0
     buchen(KATEGORIE_ZEILE[a.kategorie] || 61, cent, a.datum, name, a.beleg);
   }
   for (const f of F.liste(ordner).fahrten)
-    if (f.art === 'betrieblich' && !f.storniert && jahrVon(f.datum) === jahr && art(f.projekt) === 'freiberuflich')
+    if (f.art === 'betrieblich' && !f.storniert && jahrVon(f.datum) === jahr && nimmtProjekt(f.projekt))
       buchen(72, f.betragCent, f.datum, `Fahrt ${f.start} – ${f.ziel}, ${f.km} km`);
   const tage = Math.min(HOMEOFFICE_MAX, Math.max(0, Math.floor(Number(homeofficeTage) || 0)));
   if (tage) buchen(67, tage * HOMEOFFICE_TAG, `31.12.${jahr}`, `${tage} Homeoffice-Tage`);
@@ -973,17 +976,19 @@ const A = require('./ausgaben');
 const F = require('./fahrten');
 const N = require('./nachweise');
 
-function dashboard(daten, belege, heute = new Date()) {
+function dashboard(daten, belege, heute = new Date(), projekt = '') {
   const jahr = heute.getFullYear();
-  const e = AB.rechnen(daten, belege, { jahr });
+  const e = AB.rechnen(daten, belege, { jahr, projekt });
+  const s = RE.stammdaten(daten);
+  const projektVonName = name => s.kunden.find(k => k.name === name)?.projekt;
   const tage = d => { const [t, m, j] = d.split('.'); return Math.floor((heute - new Date(j, m - 1, t)) / 864e5); };
   const offen = Object.values(R.laden(daten)?.nummern || {})
-    .filter(x => x.status === 'vergeben' && !x.bezahlt && !x.storniertDurch && !x.stornoVon)
+    .filter(x => x.status === 'vergeben' && !x.bezahlt && !x.storniertDurch && !x.stornoVon && (!projekt || projektVonName(x.auftraggeber) === projekt))
     .map(x => ({ nummer: x.nummer, auftraggeber: x.auftraggeber, betragCent: x.betragCent || 0, datum: x.datum, ueberfaellig: !!x.versendet && tage(x.versendet) > 14 }))
     .sort((a, b) => a.nummer - b.nummer);
   return {
-    jahr, einnahmen: e.einnahmen, ausgaben: e.ausgaben, gewinn: e.gewinn, monate: e.monate, grenze: e.grenze, offen,
-    entwuerfe: RE.alle(daten).rechnungen.filter(x => x.status === 'entwurf').length,
+    jahr, projekt, einnahmen: e.einnahmen, ausgaben: e.ausgaben, gewinn: e.gewinn, monate: e.monate, grenze: e.grenze, offen,
+    entwuerfe: RE.alle(daten).rechnungen.filter(x => x.status === 'entwurf' && (!projekt || s.kunden.find(k => k.id === x.kunde)?.projekt === projekt)).length,
     ohneBeleg: A.uebersicht(daten, belege).ausgaben.filter(a => a.belegFehlt).length,
     eingang: A.eingang(belege).length,
     ohneNachweis: F.liste(daten).fahrten.filter(f => f.projekt === 'lanemo' && f.art === 'betrieblich' && !f.storniert
