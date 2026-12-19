@@ -103,15 +103,15 @@ function bearbeiten(d, r, ausgaben) {
     const id = await speichern();
     if (!confirm('Abschließen? Die Rechnung bekommt die nächste Nummer und kann danach nicht mehr geändert werden.')) return;
     await api('/api/abschliessen', { id });
-    try { await api('/api/pdf', { id }); await zeigeRechnungen(); }
-    catch (e) { await zeigeRechnungen(); throw e; }
+    await zeigeRechnungen();
+    Web.oeffnen('/vorschau?id=' + id);   // im Browser ansehen und als PDF speichern/drucken
   };
   const mitPdf = async () => {
     const id = await speichern();
-    try { await api('/api/angebot-pdf', { id }); await zeigeAngebote(); }
-    catch (e) { await zeigeAngebote(); throw e; }
+    await zeigeAngebote();
+    Web.oeffnen('/vorschau?id=' + id);
   };
-  const hauptText = kv ? 'Speichern + PDF' : 'Abschließen (Nummer + PDF)', hauptAktion = kv ? mitPdf : abschliessen;
+  const hauptText = kv ? 'Speichern und ansehen' : 'Abschließen (Nummer)', hauptAktion = kv ? mitPdf : abschliessen;
   const unten = knopf(hauptText, hauptAktion);
   if (!kv) { unten.textContent = 'Abschließen'; unten.ariaLabel = hauptText; }
   const zurueckKnopf = still(knopf('Zurück ohne Speichern', zurueck));

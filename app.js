@@ -224,6 +224,24 @@
     '/api/vergeben': b => L('register').vergeben(DATEN, b),
     '/api/luecke': b => L('register').lueckeKlaeren(DATEN, b),
     '/api/status': b => L('register').statusSetzen(DATEN, b),
+    // Rechnungen und Entwürfe (nur JSON; die PDF entsteht im Browser über die Vorschau).
+    '/api/entwurf': b => ({ id: L('rechnungen').entwurfSpeichern(DATEN, b).id }),
+    '/api/entwurf-loeschen': b => L('rechnungen').entwurfLoeschen(DATEN, b.id),
+    '/api/abschliessen': b => { L('rechnungen').abschliessen(DATEN, b.id); },
+    '/api/storno': b => ({ id: L('rechnungen').stornoEntwurf(DATEN, Number(b.nummer), b.heute).id }),
+    // Auftraggeber, Projekte, Vorlagen.
+    '/api/kunde': b => L('rechnungen').kundeSpeichern(DATEN, b),
+    '/api/projekt': b => L('rechnungen').projektNeu(DATEN, b),
+    '/api/vorlage': b => ({ vorlagen: L('rechnungen').vorlageSpeichern(DATEN, b) }),
+    '/api/vorlage-loeschen': b => L('rechnungen').vorlageLoeschen(DATEN, b.id),
+    // Kostenvoranschläge (ohne PDF).
+    '/api/angebot': b => ({ id: L('angebote').angebotSpeichern(DATEN, b).id }),
+    '/api/angebot-loeschen': b => L('angebote').angebotLoeschen(DATEN, b.id),
+    // Fahrtenbuch und Ausgaben-Kategorien.
+    '/api/fahrt': b => { L('fahrten').neu(DATEN, b); },
+    '/api/fahrt-storno': b => L('fahrten').stornieren(DATEN, b),
+    '/api/fahrzeug': b => L('fahrten').fahrzeugSpeichern(DATEN, b),
+    '/api/kategorie': b => L('ausgaben').kategorieNeu(DATEN, b.name),
   };
 
   // Kopie wie nach einer Übertragung vom Server: Die Oberfläche darf das Ergebnis verändern.

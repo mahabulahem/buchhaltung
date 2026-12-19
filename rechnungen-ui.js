@@ -70,7 +70,7 @@ async function zeigeRechnungen() {
           }) : null,
           r.stornoVon ? null : knopf('Kopieren', async () => bearbeiten(d, { kunde: r.kunde, datum: heute(), anrede: r.anrede, einleitung: r.einleitung,
             positionen: r.positionen.map(({ ausgabeId, ...p }) => ({ ...p, datum: '' })) }, await weiterberechenbar())),
-          r.status !== 'entwurf' && !r.pdf ? knopf('PDF erzeugen', async () => { await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); }) : null,
+          r.status !== 'entwurf' && !r.pdf && typeof Web === 'undefined' ? knopf('PDF erzeugen', async () => { await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); }) : null,
           r.pdf ? pdfLink(r.pdf) : null))]),
         ...alte.map(e => [e.nummer, alteZeile(e)])].sort((a, b) => b[0] - a[0]).map(z => z[1])));
 }
