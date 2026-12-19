@@ -89,18 +89,30 @@ function speichern(ordner, inhalt, name = DATEI) {
 
 const vorhandene = r => Object.keys(r.nummern).map(Number).sort((a, b) => a - b);
 
+// Lücken zählen ab 25001. Wechselt die Jahreskennung (25xxx → 27xxx), zählen nur die letzten drei Ziffern weiter.
 function luecken(r) {
-  const n = vorhandene(r);
   const fehlt = [];
-  for (let i = 25001; i < n.at(-1); i++) if (!r.nummern[i]) fehlt.push(i);
+  let vor = 25000;
+  for (const x of vorhandene(r)) {
+    if (Math.floor(x / 1000) === Math.floor(vor / 1000)) for (let i = vor + 1; i < x; i++) fehlt.push(i);
+    else for (let s = vor % 1000 + 1; s < x % 1000; s++) fehlt.push(Math.floor(x / 1000) * 1000 + s);
+    vor = x;
+  }
   return fehlt;
 }
 
-const naechste = r => vorhandene(r).at(-1) + 1;
+// Ab 2027 stehen die ersten zwei Ziffern für das Jahr der Rechnung (27023, 28041 …).
+// Die letzten drei Ziffern laufen über den Jahreswechsel einfach weiter. Bis Ende 2026 bleibt es bei 25xxx.
+const jahrVon = d => { const m = String(d || '').match(/(\d{4})\s*$|^(\d{4})-/); return m ? Number(m[1] || m[2]) : new Date().getFullYear(); };
+function naechste(r, datum) {
+  const letzte = vorhandene(r).at(-1), jahr = jahrVon(datum);
+  if (jahr < 2027) return letzte + 1;
+  return Math.max(letzte + 1, (jahr % 100) * 1000 + letzte % 1000 + 1);
+}
 
 function eintrag(e) {
   const nummer = Number(e.nummer);
-  if (!Number.isInteger(nummer) || nummer < 25001 || nummer > 29999) throw fehler(`Ungültige Rechnungsnummer: ${e.nummer}`);
+  if (!Number.isInteger(nummer) || nummer < 25001 || nummer > 99999) throw fehler(`Ungültige Rechnungsnummer: ${e.nummer}`);
   return {
     nummer,
     auftraggeber: String(e.auftraggeber || '').trim(),
@@ -137,7 +149,7 @@ function geladen(ordner) {
 function vergeben(ordner, angaben) {
   const r = geladen(ordner);
   if (!String(angaben.auftraggeber || '').trim()) throw fehler('Bitte den Auftraggeber angeben.');
-  const neu = eintrag({ ...angaben, nummer: naechste(r), status: 'vergeben' });
+  const neu = eintrag({ ...angaben, nummer: naechste(r, angaben.datum), status: 'vergeben' });
   r.nummern[neu.nummer] = neu;
   speichern(ordner, r);
   return neu;
@@ -1086,8 +1098,8 @@ const UNVERBINDLICH = 'Dieser Kostenvoranschlag ist unverbindlich. Zeichnet sich
 const ZAHLUNG = 'Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer auf das unten genannte Konto.';
 
 const FARBEN = {
-  gold: { tinte: '#1a231d', leise: '#6a6a5c', linie: '#e3dfd0', akzent: '#b08d2f', tiefe: '#054239', hell: '#ead9a6', klein: '#86691c', hauch: '#f6f3e8' },
-  tiefsee: { tinte: '#0c1620', leise: '#516273', linie: '#d7e0e8', akzent: '#16a394', tiefe: '#12304a', hell: '#c9d8e6', klein: '#087a6e', hauch: '#f1f5f8' },
+  gold: { tinte: '#1a231d', leise: '#6a6a5c', linie: '#e3dfd0', akzent: '#b08d2f', tiefe: '#173d2c', fuell: '#054239', hell: '#ead9a6', klein: '#86691c', hauch: '#f6f3e8' },
+  tiefsee: { tinte: '#0c1620', leise: '#516273', linie: '#d7e0e8', akzent: '#16a394', tiefe: '#12304a', fuell: '#0d2438', hell: '#c9d8e6', klein: '#087a6e', hauch: '#f1f5f8' },
 };
 
 // Die Schriften des Programms. Am Mac stecken sie in der Seite selbst (das PDF braucht sie), im Browser kommen sie vom Programm.
@@ -1098,10 +1110,34 @@ function schriften() {
   const quelle = datei => typeof document !== 'undefined' ? new URL(datei, document.baseURI).href
     : 'data:font/woff2;base64,' + require('fs').readFileSync(require('path').join(__dirname, 'web', datei)).toString('base64');
   try {
-    schriftCss = `@font-face { font-family: Outfit; src: url(${quelle('outfit.woff2')}) format('woff2'); font-weight: 100 900; }
-  @font-face { font-family: 'Work Sans'; src: url(${quelle('work-sans.woff2')}) format('woff2'); font-weight: 100 900; }`;
+    schriftCss = [400, 500, 600, 700].map(w => `@font-face { font-family: Rubik; src: url(${quelle(`rubik-${w}.woff2`)}) format('woff2'); font-weight: ${w}; }`).join('\n  ');
   } catch { schriftCss = ''; }
   return schriftCss;
+}
+
+// Hintergrund: feine Bögen aus zwei Ecken und ein schmales Sternband am rechten Rand.
+// Nur einfache Linien mit eigener Deckkraft (keine Masken, keine Muster), damit jedes PDF-Programm sie gleich zeigt.
+const hintergruende = {};
+function hintergrund(farbe) {
+  if (hintergruende[farbe]) return hintergruende[farbe];
+  const W = 595.276, H = 841.89, Y0 = 54, teile = [];
+  const weich = x => { const t = Math.max(0, Math.min(1, (W - 46 - x) / 110)); return t * t * (3 - 2 * t); };
+  for (let r = 30; r < 420; r += 5) {
+    const o = Math.min(.9, (.3 * (1 - r / 440) + .03) * 1.5);
+    teile.push(`<path stroke-opacity="${o.toFixed(3)}" d="M0 ${(H - r).toFixed(1)} A${r} ${r} 0 0 1 ${r} ${H}"/>`);
+    const n = Math.max(6, Math.floor(r / 9));   // rechte obere Ecke in Stücken: Sie blendet zum Sternband hin aus
+    for (let i = 0; i < n; i++) {
+      const a0 = Math.PI / 2 * i / n, a1 = Math.PI / 2 * (i + 1) / n;
+      const x0 = W - r * Math.cos(a0), y0 = Y0 + r * Math.sin(a0), x1 = W - r * Math.cos(a1), y1 = Y0 + r * Math.sin(a1);
+      const m = o * weich((x0 + x1) / 2);
+      if (m >= .012) teile.push(`<path stroke-opacity="${m.toFixed(3)}" d="M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 0 0 ${x1.toFixed(2)} ${y1.toFixed(2)}"/>`);
+    }
+  }
+  const c = 15, R = 12.6, q = R * .7071, k = 22 / 30;
+  const stern = `M${c - q} ${c - q} h${2 * q} v${2 * q} h-${2 * q} z M${c} ${c - R} L${c + R} ${c} L${c} ${c + R} L${c - R} ${c} z M0 ${c} H${c - R} M${c + R} ${c} H30 M${c} 0 V${c - R} M${c} ${c + R} V30`;
+  for (const [x, o] of [[W - 44, .22], [W - 22, .44]]) for (let z = 0; z < 39; z++)
+    teile.push(`<path stroke-width="${(.5 / k).toFixed(2)}" stroke-opacity="${o}" transform="translate(${x.toFixed(2)} ${z * 22}) scale(${k.toFixed(4)})" d="${stern}"/>`);
+  return hintergruende[farbe] = `<div class="wm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="none" stroke="${farbe}" stroke-width="0.4">${teile.join('')}</svg></div>`;
 }
 
 // Vorlage "frei": die Zeilen bis zum ersten Aufzählungspunkt sind der Titel, Zeilen mit •, -, – oder * werden Punkte.
@@ -1148,20 +1184,22 @@ function html(r, k, a) {
   @page { size: A4; margin: 0; }
   .platz { height: 36mm; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font: 9.2pt/1.42 'Work Sans', Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
+  body { font: 9.2pt/1.562 Rubik, Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
   .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
-  .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 10mm 16mm 6mm; margin-bottom: 5mm; background: ${f.tiefe}; border-bottom: 3px solid ${f.akzent}; }
-  .kopf b { font: 600 15pt/1.2 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; color: #cbb978; }
-  .kopf .rolle { display: block; font: 400 10.5pt/1.3 Georgia, 'Times New Roman', serif; letter-spacing: 0; color: #cbb978; margin-top: .4mm; }
-  .kopf div { text-align: right; color: ${f.hell}; font-size: 8.5pt; }
-  footer { position: fixed; bottom: 10mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
+  .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 2.4mm 16mm 3.5mm; margin-bottom: 5mm; background: ${f.fuell}; border-bottom: 3px solid; border-image: linear-gradient(to bottom, #ead9a6, ${f.akzent} 55%, #8a6c16) 1; box-shadow: 0 4px 4px -2px rgba(0,0,0,.32); }
+  .kopf b { font: 600 15pt/1.2 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; color: #b9a779; text-shadow: 0 -0.5px 0 #dccb9c, 0.6px 1.2px 0 #000, 1.1px 2px 0 #000; }
+  .kopf .rolle { display: block; font: 400 12pt/1.3 Georgia, 'Times New Roman', serif; letter-spacing: normal; color: #b9a779; margin-top: .4mm; text-shadow: none; }
+  .kopf div { text-align: left; color: #fff; font-size: 8.5pt; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0.5px 1px 0 #02221d, 0.9px 1.6px 0 #02221d; }
+  footer { position: fixed; bottom: 2mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
   footer b { display: block; color: ${f.tiefe}; font-weight: 600; }
-  footer .rolle { display: block; font-weight: 400; color: ${f.leise}; }
-  .adresse { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
-  .an { font-size: 7.5pt; font-weight: 600; color: ${f.klein}; letter-spacing: .04em; margin-bottom: 1.5mm; }
-  .meta { border-collapse: collapse; } .meta td { padding: .7mm 0 .7mm 10mm; vertical-align: top; }
-  .meta td:first-child { color: ${f.leise}; padding-left: 0; } .meta td:last-child { text-align: right; font-weight: 600; color: ${f.tiefe}; }
-  h1 { font: 600 25pt/1 Outfit, Helvetica, Arial, sans-serif; letter-spacing: -.02em; color: ${f.tiefe}; margin: 3.5mm 0 2.5mm; }
+  footer .rolle { display: block; font-weight: 400; color: ${f.tiefe}; }
+  footer > div:nth-child(2) { text-align: center; }
+  footer > div:nth-child(3) { justify-self: end; text-align: right; }
+  .adresse { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; line-height: 1.28; color: ${f.tiefe}; }
+  .an { font-size: 10pt; font-weight: 600; color: ${f.tiefe}; letter-spacing: .04em; margin-bottom: 1.5mm; }
+  .meta { border-collapse: collapse; } .meta td { padding: .35mm 0 .35mm 10mm; vertical-align: top; }
+  .meta td:first-child { color: ${f.tiefe}; padding-left: 0; } .meta td:last-child { text-align: right; font-weight: 600; color: ${f.tiefe}; }
+  h1 { font: 600 25pt/1 Rubik, Helvetica, Arial, sans-serif; letter-spacing: -.02em; color: ${f.fuell}; margin: 10mm 0 2.5mm; }
   p { margin: 0 0 2.5mm; }
   .pos { width: 100%; border-collapse: collapse; margin-top: 4mm; }
   .pos th { font-size: 7.5pt; font-weight: 600; text-align: left; vertical-align: bottom; padding: 2.2mm 2mm; background: ${f.hauch}; color: ${f.tiefe}; border-bottom: 1.5px solid ${f.tiefe}; }
@@ -1171,17 +1209,19 @@ function html(r, k, a) {
   .pos tr, .pos td, .ende { break-inside: avoid; page-break-inside: avoid; }
   .m { white-space: nowrap; } .pos .z, .summen .z { text-align: right; white-space: nowrap; }
   .pos .mitte { text-align: center; white-space: nowrap; }
-  .pos.tab { font-size: 8.4pt; } .pos.tab th, .pos.tab td { padding: 0.8mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
-  .summen { margin: 2.5mm 0 4mm auto; border-collapse: collapse; width: 82mm; }
+  .pos.tab { font-size: 8.4pt; } .pos.tab th { padding: 2.2mm 1.3mm; } .pos.tab td { padding: 0.8mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
+  .summen { margin: 2.5mm 0 6mm auto; border-collapse: collapse; width: 82mm; }
   .summen td { padding: 1.5mm 0; border-bottom: 1px solid ${f.linie}; } .summen td:first-child { color: ${f.leise}; }
   .summen .end td { border: 0; padding: 0; }
-  .summen .end div { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2mm; padding: 3mm 4mm 3.4mm; background: ${f.tiefe}; box-shadow: inset 0 -2.5px 0 ${f.akzent}; color: #fff; font: 600 12.5pt Outfit, Helvetica, Arial, sans-serif; }
-  .summen .end span { font: 500 9pt 'Work Sans', Helvetica, Arial, sans-serif; color: ${f.hell}; }
-  .hinweis { font-size: 8.5pt; color: ${f.leise}; } .hinweis b { color: ${f.tiefe}; font-weight: 600; }
+  .summen .end div { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2mm; padding: 3mm 4mm 3.4mm; background: ${f.fuell}; box-shadow: inset 0 -2.5px 0 ${f.akzent}; color: #fff; font: 600 12.5pt Rubik, Helvetica, Arial, sans-serif; }
+  .summen .end span { font: 500 9pt Rubik, Helvetica, Arial, sans-serif; color: #fff; }
+  .hinweis { font-size: 8.5pt; color: ${f.tiefe}; margin-bottom: 4mm; } .hinweis b { color: ${f.tiefe}; font-weight: 600; }
   .gruss { margin-top: 4mm; }
+  .wm { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; } .wm svg { width: 100%; height: 100%; display: block; }
   .wasser { position: fixed; top: 40%; left: 10%; font-size: 80pt; color: #d0000018; transform: rotate(-30deg); }
   </style>
   ${r.nummer ? '' : '<div class="wasser">ENTWURF</div>'}
+  ${hintergrund((r.farbe || k.farbe) === 'tiefsee' ? f.akzent : '#b9a779')}
   <footer>${fuss}</footer>
   <table class="seite"><thead><tr><td>${kopf}</td></tr></thead><tfoot><tr><td><div class="platz"></div></td></tr></tfoot><tbody><tr><td>
   <div class="adresse"><div><div class="an">An</div>${zeilen(k.anschrift)}${ansprech ? '<br>' + h(ansprech) : ''}</div><table class="meta">${meta}</table></div><h1>${art}</h1>
