@@ -403,10 +403,17 @@
   // Wisch-Gesten am Telefon (iPhone-Prinzip): vom linken Rand nach rechts = zurück, vom rechten Rand nach links = wieder vor.
   // Der Verlauf merkt sich die zuletzt geöffneten Reiter; ist der Rechnungs-Editor offen, führt „zurück" über dessen Zurück-Knopf.
   function gestenEinrichten() {
-    if (!matchMedia('(pointer: coarse)').matches) return;          // nur Touch-Geräte
+    // --- vorübergehende Test-Anzeige, damit wir sehen, was ankommt ---
+    const dbg = document.createElement('div');
+    dbg.style.cssText = 'position:fixed;left:8px;right:8px;top:4px;z-index:9999;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.72);padding:3px 6px;border-radius:6px;pointer-events:none;white-space:nowrap;overflow:hidden';
+    document.body.append(dbg);
+    const coarse = matchMedia('(pointer: coarse)').matches;
     const nav = document.querySelector('aside nav');
-    if (!nav || nav._gesten) return;
+    dbg.textContent = `TEST d1 · coarse=${coarse} · nav=${!!nav}`;
+    if (!coarse) { dbg.textContent += ' · AUS (kein Touch)'; return; }
+    if (!nav || nav._gesten) { dbg.textContent += ' · AUS'; return; }
     nav._gesten = true;
+    let zc = 0;
     let stapel = [], vor = [], sperre = false;
     // Beim Reiterwechsel den bisher aktiven Reiter merken (Erfassungsphase: läuft vor dem eigentlichen Umschalten).
     nav.addEventListener('click', e => {
@@ -447,14 +454,17 @@
     const wegZeiger = () => { zeiger.style.transition = 'opacity .22s ease, transform .22s ease'; zeiger.style.opacity = '0'; zeiger.style.transform = ''; zeiger.classList.remove('bereit'); };
     addEventListener('touchstart', e => {
       x0 = null; seite = null; fest = false; aktion = null;
+      dbg.textContent = `TS#${++zc} n=${e.touches.length} dlg=${!!document.querySelector('dialog[open]')}`;
       if (e.touches.length !== 1 || document.querySelector('dialog[open]')) return;   // bei offenem Blatt/Dialog nichts
       const t = e.touches[0];
-      if (t.clientX < 24 || t.clientX > innerWidth - 24) return;    // die äußersten Ränder gehören dem Browser (Safari-Zurück)
+      if (t.clientX < 24 || t.clientX > innerWidth - 24) { dbg.textContent += ' RAND'; return; }   // äußerste Ränder gehören dem Browser
       x0 = t.clientX; y0 = t.clientY;
+      dbg.textContent += ` x=${Math.round(x0)}`;
     }, { passive: true });
     addEventListener('touchmove', e => {
       if (x0 === null) return;
       const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      dbg.textContent = `TM dx=${Math.round(dx)} dy=${Math.round(dy)} fest=${fest} seite=${seite || '-'}`;
       if (!fest) {
         if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
         if (Math.abs(dx) <= Math.abs(dy)) { x0 = null; return; }    // senkrecht → normales Scrollen zulassen
@@ -471,7 +481,9 @@
       if (x0 === null || !fest) { x0 = null; return; }
       const dx = e.changedTouches[0].clientX - x0;
       x0 = null;
-      if (weg(dx) >= SCHWELLE && aktion) aktion();
+      const ausgeloest = weg(dx) >= SCHWELLE && !!aktion;
+      dbg.textContent = `TE dx=${Math.round(dx)} seite=${seite} aktion=${!!aktion} → ${ausgeloest ? 'LOS' : 'nix'}`;
+      if (ausgeloest) aktion();
       wegZeiger();
     }, { passive: true });
     addEventListener('touchcancel', () => { x0 = null; fest = false; wegZeiger(); }, { passive: true });
