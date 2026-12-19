@@ -74,7 +74,9 @@ async function zeigeAusgaben() {
   inhalt.replaceChildren(
     typeof Web === 'undefined' ? ablage : fotoEingang,
     ...d.eingang.map(x => el('div', { className: 'box' }, 'Neuer Beleg im Eingang: ', el('a', { href: '/beleg?datei=' + encodeURIComponent('_Eingang/' + x.name), target: '_blank', textContent: x.name }), ' ',
-      knopf('Erfassen', async () => { id = null; eingang = x.name; datei.disabled = true; fuellen({ ...x, name: undefined }, 'Beleg wird gelesen …'); gelesen(await api('/api/analyse', { eingang: x.name }), x.name); }))),
+      typeof Web === 'undefined'
+        ? knopf('Erfassen', async () => { id = null; eingang = x.name; datei.disabled = true; fuellen({ ...x, name: undefined }, 'Beleg wird gelesen …'); gelesen(await api('/api/analyse', { eingang: x.name }), x.name); })
+        : el('span', { className: 'klein', textContent: 'wird zu Hause am Mac ausgelesen' }))),
     el('div', { className: 'box' }, hinweis,
       el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Datum', f.datum), beschriftet('Betrag', f.betrag), beschriftet('Händler', f.haendler),
         beschriftet('Projekt', f.projekt), beschriftet('Kategorie', f.kategorie), beschriftet('Zahlungsart', f.zahlungsart), beschriftet('Auftraggeber (optional)', f.auftraggeber), beschriftet('Notiz', f.notiz), beschriftet('Beleg (Foto/PDF)', datei)),
