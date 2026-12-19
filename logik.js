@@ -1199,7 +1199,7 @@ function html(r, k, a) {
   .kopf b { font: 600 15pt/1.2 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; color: #b9a779; text-shadow: 0 -0.5px 0 #dccb9c, 0.6px 1.2px 0 #000, 1.1px 2px 0 #000; }
   .kopf .rolle { display: block; font: 400 12pt/1.3 Georgia, 'Times New Roman', serif; letter-spacing: normal; color: #b9a779; margin-top: .4mm; text-shadow: none; }
   .kopf div { text-align: left; color: #fff; font-size: 8.5pt; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0.5px 1px 0 #02221d, 0.9px 1.6px 0 #02221d; }
-  footer { position: fixed; bottom: 2mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
+  footer { position: fixed; top: 297mm; transform: translateY(calc(-100% - 2mm)); left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
   footer b { display: block; color: ${f.tiefe}; font-weight: 600; }
   footer .rolle { display: block; font-weight: 400; color: ${f.tiefe}; }
   footer > div:nth-child(2) { text-align: center; }
