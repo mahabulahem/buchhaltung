@@ -43,7 +43,7 @@ window.PdfBauen = (() => {
     kopf.append(kante);
     doc.head.append(Object.assign(doc.createElement('style'), { textContent:
       `html, body { margin: 0; width: ${BREIT}px; background: #fff; }
-       body { letter-spacing: 0.001px; }   /* so wird Buchstabe für Buchstabe an der echten Stelle gezeichnet (Ziffern gleich breit) */
+       html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
        .blatt { position: relative; z-index: 0; width: ${BREIT}px; height: ${HOCH}px; overflow: hidden; background: #fff; }
        .blatt .wm, .blatt .wasser { position: absolute; }
        .blatt footer { position: absolute; top: auto; bottom: 2mm; transform: none; }
@@ -87,11 +87,15 @@ window.PdfBauen = (() => {
   }
 
   // Gezeichnet wird auf einer Leinwand der App-Seite; die Schrift der Rechnung muss deshalb auch dort geladen sein.
+  // Eine Leinwand kennt keine "gleich breiten Ziffern" als Einstellung. Darum gibt es die Schrift hier als eigene
+  // Dateien (rubik-zahlen-*.woff2), in denen die gleich breiten Ziffern fest eingebaut sind: So stimmt jede Zahl mit dem Mac überein.
   let schrift;
-  const schriftLaden = () => schrift ||= Promise.all([400, 500, 600, 700].map(async w => document.fonts.add(await new FontFace('Rubik', `url(rubik-${w}.woff2)`, { weight: String(w) }).load())));
+  const schriftLaden = () => schrift ||= Promise.all([400, 500, 600, 700].map(async w => document.fonts.add(await new FontFace('RubikZahlen', `url(rubik-zahlen-${w}.woff2)`, { weight: String(w) }).load())));
 
   async function datei(html) {
     await schriftLaden();
+    const ende = html.indexOf('</style>');
+    html = html.slice(0, ende).replaceAll('Rubik', 'RubikZahlen').replaceAll('rubik-', 'rubik-zahlen-') + html.slice(ende);
     if (!window.html2canvas) await new Promise((ok, nein) => document.head.append(Object.assign(document.createElement('script'), { src: 'html2canvas.min.js', onload: ok, onerror: () => nein(new Error('Die PDF ließ sich nicht erzeugen (Baustein fehlt). Bitte Seite neu laden.')) })));
     const { rahmen, seiten } = await blaetter(html);
     try {

@@ -294,7 +294,7 @@
       case '/vorschau': {
         const KV = L('angebote');
         const r = (q.id || '').startsWith('kv') ? { ...KV.finden(KV.laden(DATEN), q.id), angebot: true } : RE.finden(RE.alle(DATEN), q.id || '');
-        return seiteZeigen(L('vorlage').html(r, r.kundeStand || s.kunden.find(k => k.id === r.kunde), r.absenderStand || s.absender));
+        return seiteZeigen(L('vorlage').html(r, r.kundeStand || s.kunden.find(k => k.id === r.kunde), RE.absenderVon(r, s)));
       }
       case '/fahrtenbuch.pdf': // als Seite zum Ansehen und Drucken; die PDF-Datei folgt in einer späteren Stufe
         jahrPruefen(q);
@@ -351,7 +351,7 @@
     const r = kv ? { ...KV.finden(KV.laden(DATEN), id), angebot: true } : RE.finden(RE.alle(DATEN), id);
     const k = r.kundeStand || s.kunden.find(x => x.id === r.kunde);
     if (!window.PdfBauen) await new Promise((ok, nein) => document.head.append(Object.assign(document.createElement('script'), { src: 'pdf-bauen.js', onload: ok, onerror: () => nein(fuerNutzer('Die PDF ließ sich nicht erzeugen. Bitte Seite neu laden.')) })));
-    const blob = await PdfBauen.datei(L('vorlage').html(r, k, r.absenderStand || s.absender));
+    const blob = await PdfBauen.datei(L('vorlage').html(r, k, RE.absenderVon(r, s)));
     const name = kv ? `${r.nummer} – ${k.kurz || k.name}.pdf`.replace(/[/\\:]/g, '-') : RE.dateiname(r, k);
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
     document.body.append(a); a.click(); a.remove();

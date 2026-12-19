@@ -275,8 +275,19 @@ function stammdaten(o) {
   for (const p of s.projekte) if (p.id === 'tajamu' && p.name === 'Tajamu') p.name = 'SGS-H';
   for (const k of s.kunden) k.projekt ||= ['sd', 'ice'].includes(k.id) ? 'softdoor' : 'frei';
   kundennummernErgaenzen(s.kunden);
+  if (s.absender && !s.absender.untertitel && START.absender?.untertitel) s.absender.untertitel = START.absender.untertitel;
   return s;
 }
+// Die Berufsbezeichnung fehlte in älteren stammdaten.json. Einmal nachtragen, damit sie auch die Web-Version kennt.
+function untertitelNachtragen(ordner) {
+  const roh = lesen(ordner, 'stammdaten.json', null);
+  if (!roh?.absender || roh.absender.untertitel || !START.absender?.untertitel) return false;
+  roh.absender.untertitel = START.absender.untertitel;
+  R.speichern(ordner, roh, 'stammdaten.json');
+  return true;
+}
+// Absender einer Rechnung: der Stand vom Abschließen; fehlt dort die Berufsbezeichnung, gilt die heutige.
+const absenderVon = (r, s) => ({ ...(r.absenderStand || s.absender), untertitel: r.absenderStand?.untertitel || s.absender.untertitel });
 
 // Jeder Auftraggeber hat eine Kundennummer: Fehlt sie, bekommt er die nächste freie ab 1001.
 function kundennummernErgaenzen(kunden) {
@@ -483,7 +494,7 @@ function pdfAblegen(ordner, pdfOrdner, id, erzeugen) {
   return r;
 }
 
-module.exports = { vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent };
+module.exports = { vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent, untertitelNachtragen, absenderVon };
 
   },
   "./angebote": function (module, exports, require, __dirname, process, Buffer) {
@@ -1192,7 +1203,7 @@ function html(r, k, a) {
   ${schriften()}
   @page { size: A4; margin: 0; }
   .platz { height: 36mm; }
-  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font: 9.2pt/1.562 Rubik, Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
   .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
   .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 2.4mm 16mm 3.5mm; margin-bottom: 5mm; background: ${f.fuell}; border-bottom: 3px solid; border-image: linear-gradient(to bottom, #ead9a6, ${f.akzent} 55%, #8a6c16) 1; box-shadow: 0 4px 4px -2px rgba(0,0,0,.32); }
