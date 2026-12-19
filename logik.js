@@ -1217,7 +1217,9 @@ function html(r, k, a) {
   footer > div:nth-child(3) { justify-self: end; text-align: right; }
   .adresse { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; line-height: 1.28; color: ${f.tiefe}; }
   .an { font-size: 10pt; font-weight: 600; color: ${f.tiefe}; letter-spacing: .04em; margin-bottom: 1.5mm; }
-  .meta { border-collapse: collapse; } .meta td { padding: .35mm 0 .35mm 10mm; vertical-align: top; }
+  /* Die erste Zeile rechts (Rechnung Nr.) steht genau auf der Höhe des Auftraggeber-Namens links:
+     um die Zeile "An" nach unten gerückt (10pt × 1.28 Zeilenhöhe + 1.5mm Abstand − 0.35mm Zellenpolster). */
+  .meta { border-collapse: collapse; margin-top: calc(10pt * 1.28 + 1.15mm); } .meta td { padding: .35mm 0 .35mm 10mm; vertical-align: top; }
   .meta td:first-child { color: ${f.tiefe}; padding-left: 0; } .meta td:last-child { text-align: right; font-weight: 600; color: ${f.tiefe}; }
   h1 { font: 600 25pt/1 Rubik, Helvetica, Arial, sans-serif; letter-spacing: -.02em; color: ${f.fuell}; margin: 10mm 0 2.5mm; }
   p { margin: 0 0 2.5mm; }
