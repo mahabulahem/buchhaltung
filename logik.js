@@ -1083,14 +1083,14 @@ function html(r, k, a) {
   return `<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>${art} ${h(nr)}</title><style>
   ${schriften()}
   @page { size: A4; margin: 0; }
+  .platz { height: 40mm; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font: 9.2pt/1.42 'Work Sans', Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
   .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
-  .platz { height: 50mm; }
   .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 11mm 16mm 7mm; margin-bottom: 9mm; background: ${f.tiefe}; border-bottom: 3px solid ${f.akzent}; }
   .kopf b { font: 600 15pt/1.2 Outfit, Helvetica, Arial, sans-serif; letter-spacing: -.01em; color: #fff; }
   .kopf div { text-align: right; color: ${f.hell}; font-size: 8.5pt; }
-  footer { position: fixed; bottom: 20mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
+  footer { position: fixed; bottom: 10mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
   footer b { display: block; color: ${f.tiefe}; font-weight: 600; }
   .adresse { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
   .an { font-size: 7.5pt; font-weight: 600; color: ${f.klein}; letter-spacing: .04em; margin-bottom: 1.5mm; }
@@ -1105,7 +1105,7 @@ function html(r, k, a) {
   .pos td b { font-weight: 600; } .pos ul { margin: 1mm 0 0; padding-left: 4mm; } .pos li::marker { color: ${f.akzent}; }
   .pos tr, .pos td, .ende { break-inside: avoid; page-break-inside: avoid; }
   .m { white-space: nowrap; } .pos .z, .summen .z { text-align: right; white-space: nowrap; }
-  .pos.tab { font-size: 8.4pt; } .pos.tab th, .pos.tab td { padding: 2mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
+  .pos.tab { font-size: 8.4pt; } .pos.tab th, .pos.tab td { padding: 1.3mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
   .summen { margin: 2.5mm 0 4mm auto; border-collapse: collapse; width: 82mm; }
   .summen td { padding: 1.5mm 0; border-bottom: 1px solid ${f.linie}; } .summen td:first-child { color: ${f.leise}; }
   .summen .end td { border: 0; padding: 0; }
