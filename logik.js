@@ -578,6 +578,16 @@ function ausgabeLoeschen(ordner, id) {
   speichern(ordner, db);
 }
 
+// Einen fotografierten Beleg in den Eingang legen (z. B. vom iPhone) – ohne Angaben; ausgelesen wird später am Mac.
+function belegInEingang(belege, { name, base64 }) {
+  const endung = path.extname(text(name)).toLowerCase();
+  if (!BELEG.test(endung)) throw R.fehler('Beleg bitte als PDF, JPG, PNG oder HEIC.');
+  fs.mkdirSync(path.join(belege, '_Eingang'), { recursive: true });
+  const datei = path.join(belege, '_Eingang', `iPhone ${new Date().toISOString().replace(/[:.]/g, '-')}${endung}`);
+  fs.writeFileSync(datei, Buffer.from(String(base64 || ''), 'base64'), { flag: 'wx' });
+  return { name: path.basename(datei) };
+}
+
 function kategorieNeu(ordner, name) {
   const db = laden(ordner);
   const n = sauber(name);
@@ -607,7 +617,7 @@ function uebersicht(ordner, belege) {
   };
 }
 
-module.exports = { abgerechnet, laden, eingang, ausName, ausgabeSpeichern, ausgabeLoeschen, kategorieNeu, uebersicht };
+module.exports = { abgerechnet, laden, eingang, ausName, ausgabeSpeichern, ausgabeLoeschen, belegInEingang, kategorieNeu, uebersicht };
 
   },
   "./fahrten": function (module, exports, require, __dirname, process, Buffer) {

@@ -35,6 +35,8 @@ async function zeigeAusgaben() {
 
   const liste = d.ausgaben.filter(a => !projektFilter() || a.projekt === projektFilter()).sort((a, b) => b.datum.split('.').reverse().join('').localeCompare(a.datum.split('.').reverse().join('')));
   const ohne = liste.filter(a => a.belegFehlt).length;
+  // Am iPhone fotografierte Belege: haben ein Bild, aber Betrag/Händler fehlen noch. Auslesen geht nur am Mac.
+  const zuLesen = typeof Web === 'undefined' ? liste.filter(a => a.beleg && (!a.betragCent || !a.haendler)).length : 0;
 
   // Beleg lesen (auf diesem Mac) und Formular vorausfüllen.
   const gelesen = (a, woher) => {
@@ -58,8 +60,19 @@ async function zeigeAusgaben() {
   ablage.ondragleave = () => ablage.classList.remove('drauf');
   ablage.ondrop = e => { e.preventDefault(); ablage.classList.remove('drauf'); if (e.dataTransfer.files[0]) analysieren(e.dataTransfer.files[0]); };
 
+  // Am iPhone: Beleg nur fotografieren und in den Eingang legen; ausgelesen wird später am Mac.
+  const fotoEingang = el('div', { className: 'ablage' }, el('p', {}, el('b', { textContent: 'Beleg fotografieren' })),
+    el('p', { className: 'klein', textContent: 'Das Foto wird gespeichert. Datum, Betrag und Händler liest du später am Mac aus („Neuer Beleg im Eingang").' }),
+    el('input', { type: 'file', accept: 'image/*,.pdf', capture: 'environment', ariaLabel: 'Beleg fotografieren', onchange: async ev => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      hinweis.textContent = 'Beleg wird hochgeladen …';
+      try { await api('/api/beleg-eingang', await dateiLesen(file)); hinweis.textContent = 'Beleg gespeichert. Am Mac unter „Neuer Beleg im Eingang" auslesen.'; ev.target.value = ''; }
+      catch (x) { hinweis.textContent = x.message; }
+    } }));
+
   inhalt.replaceChildren(
-    ablage,
+    typeof Web === 'undefined' ? ablage : fotoEingang,
     ...d.eingang.map(x => el('div', { className: 'box' }, 'Neuer Beleg im Eingang: ', el('a', { href: '/beleg?datei=' + encodeURIComponent('_Eingang/' + x.name), target: '_blank', textContent: x.name }), ' ',
       knopf('Erfassen', async () => { id = null; eingang = x.name; datei.disabled = true; fuellen({ ...x, name: undefined }, 'Beleg wird gelesen …'); gelesen(await api('/api/analyse', { eingang: x.name }), x.name); }))),
     el('div', { className: 'box' }, hinweis,
@@ -71,7 +84,8 @@ async function zeigeAusgaben() {
         if (n) { await api('/api/kategorie', { name: n }); await zeigeAusgaben(); }
       }))),
     el('p', {}, el('b', { textContent: `${liste.length} Ausgaben · ${euro(liste.reduce((s, a) => s + a.betragCent, 0))}` }),
-      ohne ? el('span', { className: 'warn', textContent: ` · ${ohne} ohne Beleg` }) : null),
+      ohne ? el('span', { className: 'warn', textContent: ` · ${ohne} ohne Beleg` }) : null,
+      zuLesen ? el('span', { className: 'klein', textContent: ` · ${zuLesen} Beleg(e) vom iPhone zum Auslesen` }) : null),
     el('table', {}, el('tr', {}, ...['Datum', 'Händler', 'Kategorie', 'Betrag', 'Beleg', ''].map(t => el('th', { textContent: t }))),
       ...liste.map(a => el('tr', {},
         el('td', { textContent: a.datum }),
@@ -81,6 +95,9 @@ async function zeigeAusgaben() {
         el('td', {}, a.beleg ? el('a', { href: '/beleg?datei=' + encodeURIComponent(a.beleg), target: '_blank', textContent: 'ansehen' }) : null,
           a.belegFehlt ? el('span', { className: 'warn', textContent: ' fehlt' }) : null),
         el('td', {}, a.rechnung ? el('div', { className: 'klein', textContent: `auf Rechnung: ${a.rechnung}` }) : null,
+          (typeof Web === 'undefined' && a.beleg && (!a.betragCent || !a.haendler))
+            ? knopf('Beleg auslesen', async () => { id = a.id; eingang = null; datei.disabled = true; fuellen(a, 'Beleg wird gelesen …'); gelesen(await api('/api/beleg-lesen', { id: a.id }), 'Beleg'); })
+            : null,
           knopf('Ändern', async () => { id = a.id; eingang = null; datei.disabled = !!a.beleg && !a.belegFehlt; fuellen(a, 'Ausgabe wird geändert.'); }),
           a.rechnung ? null : knopf('Löschen', async () => {
             if (confirm('Eintrag löschen? Die Belegdatei bleibt im Ordner.')) { await api('/api/ausgabe-loeschen', { id: a.id }); await zeigeAusgaben(); }

@@ -247,6 +247,7 @@
     '/api/ausgabe': b => L('ausgaben').ausgabeSpeichern(DATEN, BELEGE, b),
     '/api/ausgabe-loeschen': b => L('ausgaben').ausgabeLoeschen(DATEN, b.id),
     '/api/kategorie': b => L('ausgaben').kategorieNeu(DATEN, b.name),
+    '/api/beleg-eingang': b => L('ausgaben').belegInEingang(BELEGE, b),
   };
 
   // Kopie wie nach einer Übertragung vom Server: Die Oberfläche darf das Ergebnis verändern.
