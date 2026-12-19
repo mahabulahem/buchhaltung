@@ -403,24 +403,17 @@
   // Wisch-Gesten am Telefon (iPhone-Prinzip): vom linken Rand nach rechts = zurück, vom rechten Rand nach links = wieder vor.
   // Der Verlauf merkt sich die zuletzt geöffneten Reiter; ist der Rechnungs-Editor offen, führt „zurück" über dessen Zurück-Knopf.
   function gestenEinrichten() {
-    // --- vorübergehende Test-Anzeige, damit wir sehen, was ankommt ---
-    const dbg = document.createElement('div');
-    dbg.style.cssText = 'position:fixed;left:8px;right:8px;top:4px;z-index:9999;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.72);padding:3px 6px;border-radius:6px;pointer-events:none;white-space:nowrap;overflow:hidden';
-    document.body.append(dbg);
-    const coarse = matchMedia('(pointer: coarse)').matches;
+    if (!matchMedia('(pointer: coarse)').matches) return;          // nur Touch-Geräte
     const nav = document.querySelector('aside nav');
-    dbg.textContent = `TEST d1 · coarse=${coarse} · nav=${!!nav}`;
-    if (!coarse) { dbg.textContent += ' · AUS (kein Touch)'; return; }
-    if (!nav || nav._gesten) { dbg.textContent += ' · AUS'; return; }
+    if (!nav || nav._gesten) return;
     nav._gesten = true;
-    let zc = 0;
     let stapel = [], vor = [], sperre = false;
     // Beim Reiterwechsel den bisher aktiven Reiter merken (Erfassungsphase: läuft vor dem eigentlichen Umschalten).
     nav.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b || sperre) return;
       const aktiv = nav.querySelector('button.aktiv');
-      if (aktiv && aktiv !== b) { stapel.push(aktiv); vor = []; if (stapel.length > 50) stapel.shift(); dbg.textContent = `NAV ${aktiv.id}→${b.id} st=${stapel.length}`; }
+      if (aktiv && aktiv !== b) { stapel.push(aktiv); vor = []; if (stapel.length > 50) stapel.shift(); }
     }, true);
     const klick = b => { sperre = true; b.click(); sperre = false; };
     // Ziel-Aktion je Richtung; null = in diese Richtung gibt es nichts (Anzeiger wird dann „leer").
@@ -428,7 +421,11 @@
       const zk = document.querySelector('.editor .zurueck');       // im Editor: dessen Zurück nehmen (fragt ggf. nach)
       if (zk) return () => zk.click();
       const b = stapel[stapel.length - 1];
-      return b ? () => { stapel.pop(); const a = nav.querySelector('button.aktiv'); if (a) vor.push(a); klick(b); } : null;
+      if (b) return () => { stapel.pop(); const a = nav.querySelector('button.aktiv'); if (a) vor.push(a); klick(b); };
+      // Kein Verlauf, aber nicht auf der Übersicht → als Rückfall zur Übersicht (wie eine Start-Taste).
+      const start = document.getElementById('tab-start'), a = nav.querySelector('button.aktiv');
+      if (start && a && a !== start) return () => { vor.push(a); klick(start); };
+      return null;
     };
     const zielVor = () => {
       const b = vor[vor.length - 1];
@@ -458,16 +455,14 @@
     const wegZeiger = () => { zeiger.style.transition = 'opacity .22s ease, transform .22s ease'; zeiger.style.opacity = '0'; zeiger.style.transform = ''; zeiger.classList.remove('bereit'); };
     addEventListener('touchstart', e => {
       x0 = null; seite = null; fest = false; aktion = null;
-      dbg.textContent = `TS#${++zc} n=${e.touches.length}`;
       if (e.touches.length !== 1 || document.querySelector('dialog[open]')) return;   // bei offenem Blatt/Dialog nichts
       const t = e.touches[0];
-      if (t.clientX < 24 || t.clientX > innerWidth - 24) { dbg.textContent += ' RAND'; return; }   // äußerste Ränder gehören dem Browser
+      if (t.clientX < 24 || t.clientX > innerWidth - 24) return;   // äußerste Ränder gehören dem Browser
       x0 = t.clientX; y0 = t.clientY;
     }, { passive: true });
     addEventListener('touchmove', e => {
       if (x0 === null) return;
       const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-      dbg.textContent = `TM dx=${Math.round(dx)} dy=${Math.round(dy)} fest=${fest}`;
       if (!fest) {
         if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 16) { x0 = null; return; }   // klar senkrecht → scrollen lassen
         if (Math.abs(dx) < 16 || Math.abs(dx) <= Math.abs(dy) * 1.2) return;            // noch unklar → auf ein klares Zeichen warten
@@ -485,7 +480,6 @@
       const dx = e.changedTouches[0].clientX - x0;
       x0 = null;
       const ausgeloest = weg(dx) >= SCHWELLE && !!aktion;
-      dbg.textContent = `TE dx=${Math.round(dx)} akt=${!!aktion} st=${stapel.length} vr=${vor.length} → ${ausgeloest ? 'LOS' : 'nix'}`;
       if (ausgeloest) { aktion(); inhaltLoesen(false); } else inhaltLoesen(true);
       wegZeiger();
     }, { passive: true });
