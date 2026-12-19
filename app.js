@@ -416,46 +416,65 @@
       if (aktiv && aktiv !== b) { stapel.push(aktiv); vor = []; if (stapel.length > 50) stapel.shift(); }
     }, true);
     const klick = b => { sperre = true; b.click(); sperre = false; };
-    function zurueck() {
+    // Ziel-Aktion je Richtung; null = in diese Richtung gibt es nichts (Anzeiger wird dann „leer").
+    const zielZurueck = () => {
       const zk = document.querySelector('.editor .zurueck');       // im Editor: dessen Zurück nehmen (fragt ggf. nach)
-      if (zk) { zk.click(); return; }
-      const b = stapel.pop();
-      if (!b) return;
-      const aktiv = nav.querySelector('button.aktiv');
-      if (aktiv) vor.push(aktiv);
-      klick(b);
-    }
-    function vorwaerts() {
-      const b = vor.pop();
-      if (!b) return;
-      const aktiv = nav.querySelector('button.aktiv');
-      if (aktiv) stapel.push(aktiv);
-      klick(b);
-    }
-    // Waagerecht scrollbarer Bereich (Tabelle o. Ä.): dort nicht stören.
-    const scrollbarX = ziel => {
-      for (let n = ziel instanceof Element ? ziel : null; n && n !== document.body; n = n.parentElement) {
-        const ov = getComputedStyle(n).overflowX;
-        if ((ov === 'auto' || ov === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
-      }
-      return false;
+      if (zk) return () => zk.click();
+      const b = stapel[stapel.length - 1];
+      return b ? () => { stapel.pop(); const a = nav.querySelector('button.aktiv'); if (a) vor.push(a); klick(b); } : null;
     };
-    let x0 = null, y0 = null, t0 = 0;
+    const zielVor = () => {
+      const b = vor[vor.length - 1];
+      return b ? () => { vor.pop(); const a = nav.querySelector('button.aktiv'); if (a) stapel.push(a); klick(b); } : null;
+    };
+
+    // Anzeiger am Rand (Chevron), der dem Finger folgt – so sieht man, dass gewischt wird.
+    const zeiger = document.createElement('div');
+    zeiger.className = 'wischzeiger';
+    zeiger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+    document.body.append(zeiger);
+    const SCHWELLE = 70;
+    let x0 = null, y0 = null, seite = null, fest = false, aktion = null;
+    const weg = dx => seite === 'links' ? dx : -dx;
+    const zeigen = (y, p) => {
+      zeiger.style.transition = 'none';
+      zeiger.style.top = y + 'px';
+      const rein = 8 + p * 40;
+      zeiger.style.transform = seite === 'links' ? `translate(${rein}px,-50%)` : `translate(${-rein}px,-50%)`;
+      zeiger.style.opacity = String(Math.min(1, 0.3 + p * 0.9));
+      zeiger.classList.toggle('bereit', p >= 1 && !!aktion);
+    };
+    const wegZeiger = () => { zeiger.style.transition = 'opacity .22s ease, transform .22s ease'; zeiger.style.opacity = '0'; zeiger.style.transform = ''; zeiger.classList.remove('bereit'); };
     addEventListener('touchstart', e => {
-      x0 = null;
+      x0 = null; seite = null; fest = false; aktion = null;
       if (e.touches.length !== 1 || document.querySelector('dialog[open]')) return;   // bei offenem Blatt/Dialog nichts
       const t = e.touches[0];
       if (t.clientX < 24 || t.clientX > innerWidth - 24) return;    // die äußersten Ränder gehören dem Browser (Safari-Zurück)
-      if (scrollbarX(e.target)) return;
-      x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+      x0 = t.clientX; y0 = t.clientY;
     }, { passive: true });
-    addEventListener('touchend', e => {
+    addEventListener('touchmove', e => {
       if (x0 === null) return;
-      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (!fest) {
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+        if (Math.abs(dx) <= Math.abs(dy)) { x0 = null; return; }    // senkrecht → normales Scrollen zulassen
+        fest = true;
+        seite = dx > 0 ? 'links' : 'rechts';
+        aktion = seite === 'links' ? zielZurueck() : zielVor();
+        zeiger.classList.toggle('rechts', seite === 'rechts');
+        zeiger.classList.toggle('leer', !aktion);
+      }
+      e.preventDefault();                                           // waagerecht gewischt → Seite nicht mitscrollen
+      zeigen(t.clientY, Math.min(1, Math.max(0, weg(dx)) / SCHWELLE));
+    }, { passive: false });
+    addEventListener('touchend', e => {
+      if (x0 === null || !fest) { x0 = null; return; }
+      const dx = e.changedTouches[0].clientX - x0;
       x0 = null;
-      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - t0 > 800) return;   // deutlich waagerecht, zügig
-      if (dx > 0) zurueck(); else vorwaerts();                      // nach rechts = zurück, nach links = vor
+      if (weg(dx) >= SCHWELLE && aktion) aktion();
+      wegZeiger();
     }, { passive: true });
+    addEventListener('touchcancel', () => { x0 = null; fest = false; wegZeiger(); }, { passive: true });
   }
 
   async function start() {

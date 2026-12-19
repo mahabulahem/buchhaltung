@@ -82,6 +82,13 @@ aside .webknoepfe button { display: inline-flex; align-items: center; gap: 7px; 
 aside .webknoepfe button:active { transform: scale(.97); }
 aside .webknoepfe svg, .zeichen { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .webstand { display: block; margin-top: auto; padding: 10px 10px 0; color: var(--leise); opacity: .7; font-size: 11px; }
+/* Wisch-Anzeiger für die Zurück-/Vor-Geste am Telefon */
+.wischzeiger { position: fixed; left: 0; top: 50%; z-index: 60; display: grid; place-items: center; width: 42px; height: 58px; border-radius: 0 20px 20px 0; background: var(--gischt); box-shadow: var(--schatten-karte); opacity: 0; pointer-events: none; transform: translate(8px, -50%); will-change: transform, opacity; }
+.wischzeiger.rechts { left: auto; right: 0; border-radius: 20px 0 0 20px; }
+.wischzeiger svg { width: 23px; height: 23px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.wischzeiger.rechts svg { transform: scaleX(-1); }
+.wischzeiger.leer { background: var(--leise); }
+.wischzeiger.bereit { box-shadow: 0 0 0 3px color-mix(in oklab, var(--gischt) 35%, transparent), var(--schatten-karte); }
 
 /* ---------- Bausteine ---------- */
 
