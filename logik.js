@@ -213,7 +213,30 @@ function stornoVermerken(ordner, original, storno) {
   speichern(ordner, r);
 }
 
-module.exports = { istDatum, korrigieren, statusSetzen, stornoVermerken, fehler, speichern, auswerten, laden, importieren, vergeben, lueckeKlaeren, luecken, naechste, konflikte };
+// Eine bestehende, vergebene Nummer mit neuen Eckdaten überschreiben (gleiche Nummer, Status bleibt).
+// Für das erneute Abschließen einer wieder geöffneten Rechnung.
+function nummerAktualisieren(ordner, angaben) {
+  const r = geladen(ordner);
+  const e = r.nummern[Number(angaben.nummer)];
+  if (!e || e.status === 'begründet') throw fehler('Zu dieser Nummer gibt es keine Rechnung.');
+  e.auftraggeber = String(angaben.auftraggeber || '').trim();
+  e.datum = String(angaben.datum || '').trim();
+  e.betragCent = Number.isInteger(angaben.betragCent) ? angaben.betragCent : null;
+  speichern(ordner, r);
+  return e;
+}
+
+// Nummer einer gelöschten Rechnung einfach entfernen (wie in Excel: der Eintrag ist weg).
+// Ist es die höchste Nummer, wird sie wieder vergeben; sonst bleibt an der Stelle eine Lücke.
+function nummerEntfernen(ordner, nummer) {
+  const r = geladen(ordner);
+  const n = Number(nummer);
+  if (!r.nummern[n]) throw fehler('Diese Nummer gibt es nicht.');
+  delete r.nummern[n];
+  speichern(ordner, r);
+}
+
+module.exports = { istDatum, korrigieren, statusSetzen, stornoVermerken, nummerAktualisieren, nummerEntfernen, fehler, speichern, auswerten, laden, importieren, vergeben, lueckeKlaeren, luecken, naechste, konflikte };
 
   },
   "./rechnungen": function (module, exports, require, __dirname, process, Buffer) {
@@ -376,11 +399,48 @@ function abschliessen(ordner, id) {
   const s = stammdaten(ordner);
   const kunde = s.kunden.find(k => k.id === r.kunde);
   if (r.stornoVon && R.laden(ordner)?.nummern[r.stornoVon]?.storniertDurch) throw R.fehler(`${r.stornoVon} ist bereits storniert.`);
-  const eintrag = R.vergeben(ordner, { auftraggeber: kunde.name, datum: r.datum, betragCent: summeCent(r) });
-  Object.assign(r, { status: 'abgeschlossen', nummer: eintrag.nummer, summeCent: summeCent(r), kundeStand: kunde, absenderStand: s.absender });
+  let nummer;
+  if (r.behaeltNummer) { // wieder geöffnete Rechnung: dieselbe Nummer behalten, keine neue vergeben
+    nummer = r.behaeltNummer;
+    R.nummerAktualisieren(ordner, { nummer, auftraggeber: kunde.name, datum: r.datum, betragCent: summeCent(r) });
+  } else {
+    nummer = R.vergeben(ordner, { auftraggeber: kunde.name, datum: r.datum, betragCent: summeCent(r) }).nummer;
+  }
+  Object.assign(r, { status: 'abgeschlossen', nummer, summeCent: summeCent(r), kundeStand: kunde, absenderStand: s.absender });
+  delete r.behaeltNummer;
   R.speichern(ordner, db, 'rechnungen.json');
   if (r.stornoVon) R.stornoVermerken(ordner, r.stornoVon, r.nummer);
   return r;
+}
+
+// Eine abgeschlossene Rechnung wieder zum Entwurf machen (ändern). Die Nummer bleibt reserviert und wird
+// beim erneuten Abschließen wiederverwendet – kein Nummernsprung, keine Lücke.
+function zurueckEntwurf(ordner, id) {
+  const db = alle(ordner);
+  const r = finden(db, id);
+  if (r.status !== 'abgeschlossen') throw R.fehler('Nur abgeschlossene Rechnungen lassen sich wieder öffnen.');
+  if (r.stornoVon) throw R.fehler('Eine Stornorechnung wird nicht wieder geöffnet.');
+  if (R.laden(ordner)?.nummern[r.nummer]?.storniertDurch) throw R.fehler('Diese Rechnung wurde storniert; bitte die Stornorechnung nutzen.');
+  r.behaeltNummer = r.nummer;
+  r.status = 'entwurf';
+  r.nummer = null;
+  r.pdf = ''; // alte PDF-Verknüpfung vergessen – nach dem Ändern wird neu erzeugt
+  R.speichern(ordner, db, 'rechnungen.json');
+  return r;
+}
+
+// Eine abgeschlossene Rechnung einfach löschen (wie in Excel). Die höchste Nummer wird wieder frei.
+// Eine bereits abgelegte PDF im Auftraggeber-Ordner bleibt liegen (nicht automatisch gelöscht).
+function abgeschlosseneLoeschen(ordner, id) {
+  const db = alle(ordner);
+  const r = finden(db, id);
+  if (r.status !== 'abgeschlossen') throw R.fehler('Nur abgeschlossene Rechnungen.');
+  if (r.stornoVon) throw R.fehler('Eine Stornorechnung wird nicht gelöscht.');
+  R.nummerEntfernen(ordner, r.nummer);
+  const pdf = r.pdf || '';
+  db.rechnungen = db.rechnungen.filter(x => x.id !== id);
+  R.speichern(ordner, db, 'rechnungen.json');
+  return { pdf };
 }
 
 // Schreibt das PDF in den Auftraggeber-Ordner. Vorhandene Dateien werden nie überschrieben.
@@ -402,7 +462,7 @@ function pdfAblegen(ordner, pdfOrdner, id, erzeugen) {
   return r;
 }
 
-module.exports = { vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, pdfAblegen, dateiname, zeileCent, summeCent };
+module.exports = { vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent };
 
   },
   "./angebote": function (module, exports, require, __dirname, process, Buffer) {

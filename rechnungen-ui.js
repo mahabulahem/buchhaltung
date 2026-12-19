@@ -37,7 +37,7 @@ async function zeigeRechnungen() {
   const d = await api('/api/rechnungen');
   // Importierte Rechnungen stehen nur im Nummernregister, gehören aber auch in diese Liste.
   const register = (await api('/api/stand')).eintraege || [];
-  const imProgramm = new Set(d.rechnungen.map(r => r.nummer));
+  const imProgramm = new Set(d.rechnungen.flatMap(r => [r.nummer, r.behaeltNummer].filter(Boolean)));
   const alte = register.filter(e => e.status !== 'begründet' && !imProgramm.has(e.nummer) && (!projektFilter() || kundenProjekt.get(e.auftraggeber) === projektFilter()));
   const alteZeile = e => el('tr', {}, el('td', { textContent: e.nummer }), el('td', { textContent: e.auftraggeber }), el('td', { textContent: e.datum }),
     el('td', { textContent: euro(e.betragCent) }),
@@ -64,10 +64,19 @@ async function zeigeRechnungen() {
         el('td', { textContent: euro(r.positionen.reduce((s, p) => s + Math.round(p.satzCent * p.anzahl), 0)) }),
         el('td', {},
           el('a', { href: '/vorschau?id=' + r.id, target: '_blank', textContent: 'Vorschau ' }),
-          r.status === 'entwurf' ? knopf('Bearbeiten', async () => bearbeiten(d, r, await weiterberechenbar())) : null,
-          r.status === 'entwurf' ? knopf('Löschen', async () => {
-            if (confirm('Diesen Entwurf (ohne Nummer) löschen?')) { await api('/api/entwurf-loeschen', { id: r.id }); await zeigeRechnungen(); }
-          }) : null,
+          r.status === 'entwurf'
+            ? knopf('Bearbeiten', async () => bearbeiten(d, r, await weiterberechenbar()))
+            : (!r.stornoVon ? knopf('Bearbeiten', async () => {
+                await api('/api/rechnung-oeffnen', { id: r.id });
+                bearbeiten(d, { ...r, status: 'entwurf', nummer: null, pdf: '' }, await weiterberechenbar());
+              }) : null),
+          r.status === 'entwurf'
+            ? knopf('Löschen', async () => {
+                if (confirm('Diesen Entwurf (ohne Nummer) löschen?')) { await api('/api/entwurf-loeschen', { id: r.id }); await zeigeRechnungen(); }
+              })
+            : (!r.stornoVon ? knopf('Löschen', async () => {
+                if (confirm(`Rechnung Nr. ${r.nummer} wirklich löschen? Die Nummer wird wieder frei. Eine bereits im Auftraggeber-Ordner gespeicherte PDF bleibt liegen und muss ggf. von Hand gelöscht werden.`)) { await api('/api/rechnung-loeschen', { id: r.id }); await zeigeRechnungen(); }
+              }) : null),
           r.stornoVon ? null : knopf('Kopieren', async () => bearbeiten(d, { kunde: r.kunde, datum: heute(), anrede: r.anrede, einleitung: r.einleitung,
             positionen: r.positionen.map(({ ausgabeId, ...p }) => ({ ...p, datum: '' })) }, await weiterberechenbar())),
           r.status !== 'entwurf' && !r.pdf && typeof Web === 'undefined' ? knopf('PDF erzeugen', async () => { await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); }) : null,

@@ -230,6 +230,8 @@
     '/api/entwurf': b => ({ id: L('rechnungen').entwurfSpeichern(DATEN, b).id }),
     '/api/entwurf-loeschen': b => L('rechnungen').entwurfLoeschen(DATEN, b.id),
     '/api/abschliessen': b => { L('rechnungen').abschliessen(DATEN, b.id); },
+    '/api/rechnung-oeffnen': b => ({ id: L('rechnungen').zurueckEntwurf(DATEN, b.id).id }),
+    '/api/rechnung-loeschen': b => L('rechnungen').abgeschlosseneLoeschen(DATEN, b.id),
     '/api/storno': b => ({ id: L('rechnungen').stornoEntwurf(DATEN, Number(b.nummer), b.heute).id }),
     // Auftraggeber, Projekte, Vorlagen.
     '/api/kunde': b => L('rechnungen').kundeSpeichern(DATEN, b),
