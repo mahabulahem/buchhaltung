@@ -56,11 +56,11 @@ async function zeigeFahrten() {
   const stand = d.letzterStand;
 
   // Fahrzeug: einmal speichern, danach nur noch eine Zeile.
-  const kz = feld('z. B. KI-AB 123', d.fahrzeug.kennzeichen), modell = feld('z. B. VW Golf', d.fahrzeug.modell);
-  const fahrzeugForm = el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Kennzeichen', kz), beschriftet('Fahrzeug', modell),
-    knopf('Fahrzeug speichern', async () => { await api('/api/fahrzeug', { kennzeichen: kz.value, modell: modell.value }); await zeigeFahrten(); }));
+  const kz = feld('z. B. KI-AB 123', d.fahrzeug.kennzeichen), modell = feld('z. B. VW Golf', d.fahrzeug.modell), fzName = feld('z. B. Mein Auto (optional)', d.fahrzeug.name);
+  const fahrzeugForm = el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Name', fzName), beschriftet('Typ / Modell', modell), beschriftet('Kennzeichen', kz),
+    knopf('Fahrzeug speichern', async () => { await api('/api/fahrzeug', { kennzeichen: kz.value, modell: modell.value, name: fzName.value }); await zeigeFahrten(); }));
   const fahrzeug = d.fahrzeug.kennzeichen
-    ? el('details', { className: 'klein' }, el('summary', { textContent: `Fahrzeug: ${d.fahrzeug.modell} ${d.fahrzeug.kennzeichen}` }), fahrzeugForm)
+    ? el('details', { className: 'klein' }, el('summary', { textContent: `Fahrzeug: ${[d.fahrzeug.name, d.fahrzeug.modell, d.fahrzeug.kennzeichen].filter(Boolean).join(' · ')}` }), fahrzeugForm)
     : el('div', { className: 'box' }, el('h2', { textContent: 'Einmalig: Ihr Fahrzeug' }), fahrzeugForm);
 
   const bekannt = strecken(d.fahrten);

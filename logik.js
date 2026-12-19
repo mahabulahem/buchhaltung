@@ -623,7 +623,7 @@ const SPAET_TAGE = 7;
 function laden(ordner) {
   if (R.konflikte(ordner).length) throw R.fehler(`Konfliktkopie im Datenordner: ${R.konflikte(ordner).join(', ')}`);
   const datei = path.join(ordner, 'fahrten.json');
-  if (!fs.existsSync(datei)) return { fahrzeug: { kennzeichen: '', modell: '' }, fahrten: [] };
+  if (!fs.existsSync(datei)) return { fahrzeug: { kennzeichen: '', modell: '', name: '' }, fahrten: [] };
   try { return JSON.parse(fs.readFileSync(datei, 'utf8')); }
   catch { throw R.fehler('fahrten.json ist beschädigt. Bitte eine Sicherung aus "Backups" zurückholen.'); }
 }
@@ -634,7 +634,7 @@ const gueltige = db => db.fahrten.filter(f => !f.storniert);
 
 function fahrzeugSpeichern(ordner, a) {
   const db = laden(ordner);
-  const neu = { kennzeichen: text(a.kennzeichen), modell: text(a.modell) };
+  const neu = { kennzeichen: text(a.kennzeichen), modell: text(a.modell), name: text(a.name) };
   if (!neu.kennzeichen) throw R.fehler('Bitte das Kennzeichen angeben.');
   if (db.fahrten.length && db.fahrzeug.kennzeichen !== neu.kennzeichen) throw R.fehler('Es gibt schon Fahrten mit diesem Kennzeichen. Für ein zweites Auto bitte Bescheid geben.');
   db.fahrzeug = neu;
