@@ -49,7 +49,10 @@ async function zeigeRechnungen() {
   const name = r => (r.kundeStand || d.kunden.find(k => k.id === r.kunde) || {}).name;
   inhalt.replaceChildren(
     el('div', { className: 'schnell' }, knopf('Neue Rechnung', async () => bearbeitenNeu()),
-      ...sdKnopf(d)),
+      ...sdKnopf(d),
+      ...(typeof Web === 'undefined' && d.rechnungen.some(r => r.status !== 'entwurf' && !r.pdf)
+        ? [knopf('Fehlende PDFs erzeugen', async () => { for (const r of d.rechnungen) if (r.status !== 'entwurf' && !r.pdf) await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); })]
+        : [])),
     el('section', { className: 'box' }, el('h2', { textContent: 'Meine Vorlagen' }),
       ...d.vorlagen.map(v => el('span', { className: 'schnell', style: 'display:inline-flex;margin:0 14px 8px 0' },
         knopf(v.name, async () => ausVorlage(v)),
@@ -79,8 +82,14 @@ async function zeigeRechnungen() {
               }) : null),
           r.stornoVon ? null : knopf('Kopieren', async () => bearbeiten(d, { kunde: r.kunde, datum: heute(), anrede: r.anrede, einleitung: r.einleitung,
             positionen: r.positionen.map(({ ausgabeId, ...p }) => ({ ...p, datum: '' })) }, await weiterberechenbar())),
-          r.status !== 'entwurf' && !r.pdf && typeof Web === 'undefined' ? knopf('PDF erzeugen', async () => { await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); }) : null,
-          r.pdf ? pdfLink(r.pdf) : null))]),
+          r.status !== 'entwurf' ? knopf('PDF ⤓', async () => {
+            let pfad = r.pdf;
+            if (!pfad && typeof Web !== 'undefined') return Web.oeffnen('/vorschau?id=' + r.id); // Web ohne gespeicherte PDF: zum Drucken öffnen
+            if (!pfad) { await api('/api/pdf', { id: r.id }); pfad = (await api('/api/rechnungen')).rechnungen.find(x => x.id === r.id)?.pdf; }
+            if (!pfad) return;
+            const a = el('a', { href: '/pdf?datei=' + encodeURIComponent(pfad), download: pfad.split('/').pop(), target: '_blank' });
+            document.body.append(a); a.click(); a.remove();
+          }) : null))]),
         ...alte.map(e => [e.nummer, alteZeile(e)])].sort((a, b) => b[0] - a[0]).map(z => z[1])));
 }
 
