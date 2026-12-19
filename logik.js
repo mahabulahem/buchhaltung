@@ -274,7 +274,14 @@ function stammdaten(o) {
   s.projekte ||= structuredClone(START.projekte);
   for (const p of s.projekte) if (p.id === 'tajamu' && p.name === 'Tajamu') p.name = 'SGS-H';
   for (const k of s.kunden) k.projekt ||= ['sd', 'ice'].includes(k.id) ? 'softdoor' : 'frei';
+  kundennummernErgaenzen(s.kunden);
   return s;
+}
+
+// Jeder Auftraggeber hat eine Kundennummer: Fehlt sie, bekommt er die nächste freie ab 1001.
+function kundennummernErgaenzen(kunden) {
+  let hoechste = Math.max(1000, ...kunden.map(k => Number(k.kundennummer) || 0));
+  for (const k of kunden) if (!String(k.kundennummer ?? '').trim()) k.kundennummer = String(++hoechste);
 }
 const alle = o => lesen(o, 'rechnungen.json', { rechnungen: [] });
 const text = v => String(v ?? '').trim();
@@ -293,7 +300,9 @@ function kundeSpeichern(ordner, k) {
   neu.kmCent = Number.isInteger(k.kmCent) ? k.kmCent : 0;
   neu.einheit = EINHEITEN.includes(k.einheit) ? k.einheit : 'UE';
   if (neu.ordner.includes('..') || path.isAbsolute(neu.ordner)) throw R.fehler('Ablageordner bitte als Unterordner angeben.');
+  if (neu.kundennummer && s.kunden.some((x, j) => j !== i && x.kundennummer === neu.kundennummer)) throw R.fehler(`Die Kundennummer ${neu.kundennummer} hat schon ein anderer Auftraggeber.`);
   if (i < 0) s.kunden.push(neu); else s.kunden[i] = neu;
+  kundennummernErgaenzen(s.kunden);
   R.speichern(ordner, s, 'stammdaten.json');
 }
 
