@@ -361,7 +361,7 @@
     svg.append(linie);
     return svg;
   }
-  const SCHLOSS = 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z', NEU_LADEN = 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5', TUER = 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9';
+  const SCHLOSS = 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z', NEU_LADEN = 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5', TUER = 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9', MAC = 'M4 5h16v10H4z M9 19h6 M12 15v4';
   const mitZeichen = (pfad, text, aktion) => { const b = neu('button', { type: 'button', onclick: aktion, title: text }, zeichen(pfad), neu('span', { textContent: text })); return b; };
 
   function karte(titel, text, knoepfe = [], zusatz = null) {
@@ -533,7 +533,7 @@
       if (!eintraege.has(DATEN + '/stammdaten.json')) fehlt.push('Im OneDrive fehlt stammdaten.json: Absender und Auftraggeber sind hier leer, bis am Mac einmal ein Auftraggeber gespeichert wurde.');
       if (!eintraege.has(BELEGE)) fehlt.push(`Der Ordner OneDrive/${ONEDRIVE[BELEGE]} wurde nicht gefunden: Belege lassen sich hier nicht öffnen.`);
       if (fehlt.length) meldung.before(neu('p', { className: 'webhinweis', textContent: fehlt.join(' ') }));
-      document.querySelector('aside').append(neu('div', { className: 'webknoepfe' }, mitZeichen(NEU_LADEN, 'Neu laden', () => location.reload()), mitZeichen(TUER, 'Abmelden', Auth.abmelden)),
+      document.querySelector('aside').append(neu('div', { className: 'webknoepfe' }, mitZeichen(MAC, 'Mac-Programm', () => window.open('http://localhost:4750', '_blank')), mitZeichen(NEU_LADEN, 'Neu laden', () => location.reload()), mitZeichen(TUER, 'Abmelden', Auth.abmelden)),
         neu('time', { className: 'webstand', textContent: 'Stand ' + new Date(geladen).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (STAND || 'lokal') }));
 
       inhalt.replaceChildren();

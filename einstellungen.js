@@ -21,7 +21,7 @@ window.Einstellungen = (() => {
   const WB = {
     'Buchhaltung': 'المحاسبة', 'Übersicht': 'نظرة عامة', 'Rechnungen': 'الفواتير', 'Kostenvoranschläge': 'عروض الأسعار', 'Nummern': 'الأرقام', 'Auftraggeber': 'العميل', 'Ausgaben': 'المصاريف',
     'Fahrtenbuch': 'دفتر الرحلات', 'EÜR & Abgabe': 'EÜR والتسليم', 'Einstellungen': 'الإعدادات', 'Mehr': 'المزيد', 'Neu anlegen': 'إضافة جديد', 'Projekt': 'المشروع', 'Alle Projekte': 'كل المشاريع',
-    'Neu laden': 'تحديث', 'Abmelden': 'تسجيل الخروج', 'Rechnungsnummern': 'أرقام الفواتير', 'Mit Microsoft anmelden': 'الدخول بحساب Microsoft', 'Neu anmelden': 'دخول من جديد', 'Erneut versuchen': 'حاول مرة ثانية',
+    'Neu laden': 'تحديث', 'Abmelden': 'تسجيل الخروج', 'Mac-Programm': 'البرنامج الأصلي عالماك', 'im Mac-Programm auslesen →': 'اقرأه بالبرنامج الأصلي →', 'Rechnungsnummern': 'أرقام الفواتير', 'Mit Microsoft anmelden': 'الدخول بحساب Microsoft', 'Neu anmelden': 'دخول من جديد', 'Erneut versuchen': 'حاول مرة ثانية',
     'Rechnungen, Ausgaben und Fahrten – auf dem Mac und dem iPhone.': 'الفواتير والمصاريف والرحلات – على الماك والآيفون.',
     'Die Daten liegen in deinem OneDrive. Auf diesem Gerät wird nichts davon gespeichert.': 'البيانات محفوظة في OneDrive عندك. لا يُحفظ شيء منها على هذا الجهاز.',
     'Zahlungsstatus und Nummern lassen sich hier ändern – alles andere vorerst am Mac.': 'هنا يمكن تعديل حالة الدفع والأرقام – الباقي حالياً على الماك.', 'Stand': 'آخر تحديث',
