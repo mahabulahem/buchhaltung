@@ -1086,7 +1086,7 @@ const UNVERBINDLICH = 'Dieser Kostenvoranschlag ist unverbindlich. Zeichnet sich
 const ZAHLUNG = 'Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer auf das unten genannte Konto.';
 
 const FARBEN = {
-  gold: { tinte: '#1a231d', leise: '#6a6a5c', linie: '#e3dfd0', akzent: '#b08d2f', tiefe: '#173d2c', hell: '#ead9a6', klein: '#86691c', hauch: '#f6f3e8' },
+  gold: { tinte: '#1a231d', leise: '#6a6a5c', linie: '#e3dfd0', akzent: '#b08d2f', tiefe: '#054239', hell: '#ead9a6', klein: '#86691c', hauch: '#f6f3e8' },
   tiefsee: { tinte: '#0c1620', leise: '#516273', linie: '#d7e0e8', akzent: '#16a394', tiefe: '#12304a', hell: '#c9d8e6', klein: '#087a6e', hauch: '#f1f5f8' },
 };
 
@@ -1129,15 +1129,16 @@ function html(r, k, a) {
   const meta = [[r.angebot ? 'Nummer' : 'Rechnung Nr.', nr], [r.angebot ? 'Datum' : 'Rechnungsdatum', r.datum], zeitraum, k.kundennummer ? ['Kunden-Nr.', k.kundennummer] : null, ...zusatz]
     .filter(Boolean).map(([a_, b]) => `<tr><td>${h(a_)}</td><td>${h(b)}</td></tr>`).join('');
 
-  const kopf = `<div class="kopf"><b>${h(a.name)}</b><div>${h(a.strasse)}, ${h(a.ort)}<br>${[k.absenderEmail, a.mobil].filter(Boolean).map(h).join(' · ')}</div></div>`;
-  const fuss = `<div><b>${h(a.name)}</b>${h(a.strasse)}, ${h(a.ort)}<br>St.-Nr.: ${h(a.steuernummer)}</div>
+  const rolle = a.untertitel ? `<span class="rolle">${h(a.untertitel)}</span>` : '';
+  const kopf = `<div class="kopf"><b>${h(a.name)}${rolle}</b><div>${h(a.strasse)}, ${h(a.ort)}<br>${[k.absenderEmail, a.mobil].filter(Boolean).map(h).join(' · ')}</div></div>`;
+  const fuss = `<div><b>${h(a.name)}${rolle}</b>${h(a.strasse)}, ${h(a.ort)}<br>St.-Nr.: ${h(a.steuernummer)}</div>
     <div><b>Kontakt</b>${h(k.absenderEmail)}<br>Mobil: ${h(a.mobil)}</div>
     <div><b>Bankverbindung</b>${h(a.bank)}<br>Kontoinhaber: ${h(a.name)}<br>IBAN: ${h(a.iban)}<br>BIC: ${h(a.bic)}</div>`;
 
-  const spalten = [['Pos'], ['Datum'], [tabelle ? 'Unterrichtsfach / Kurs' : 'Leistung'], jc ? ['JC-Kd.-Nr.'] : null,
-    [tabelle ? 'Honorar pro<br>Einheit' : 'Preis pro<br>Einheit', 'z'], [tabelle ? 'Anzahl' : 'Anz.', 'z'], ['Einheit'], ['Gesamt', 'z']].filter(Boolean);
+  const spalten = [['Pos'], ['Datum'], [tabelle ? 'Unterrichtsfach' : 'Leistung'], jc ? ['JC-Kd.-Nr.'] : null,
+    [tabelle ? 'Honorarsatz' : 'Preis pro<br>Einheit', 'mitte'], [tabelle ? 'Anzahl' : 'Anz.', 'mitte'], ['Einheit', 'mitte'], ['Gesamt', 'z']].filter(Boolean);
   const positionen = r.positionen.map((p, i) => `<tr><td class="m">${i + 1}</td><td class="m">${h(p.datum)}</td><td class="fach">${frei ? mitTitel(p.leistung) : zeilen(p.leistung)}</td>
-    ${jc ? `<td class="m">${h(p.jc || '-')}</td>` : ''}<td class="z">${euro(p.satzCent)}</td><td class="z">${zahl(p.anzahl)}</td><td class="m">${h(p.einheit)}</td><td class="z"><b>${euro(zeileCent(p))}</b></td></tr>`).join('');
+    ${jc ? `<td class="m">${h(p.jc || '-')}</td>` : ''}<td class="mitte">${euro(p.satzCent)}</td><td class="mitte">${zahl(p.anzahl)}</td><td class="mitte">${h(p.einheit)}</td><td class="z"><b>${euro(zeileCent(p))}</b></td></tr>`).join('');
   const summe = euro(summeCent(r));
 
   return `<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>${art} ${h(nr)}</title><style>
@@ -1148,10 +1149,12 @@ function html(r, k, a) {
   body { font: 9.2pt/1.42 'Work Sans', Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
   .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
   .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 10mm 16mm 6mm; margin-bottom: 5mm; background: ${f.tiefe}; border-bottom: 3px solid ${f.akzent}; }
-  .kopf b { font: 600 15pt/1.2 Outfit, Helvetica, Arial, sans-serif; letter-spacing: -.01em; color: #fff; }
+  .kopf b { font: 600 15pt/1.2 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; color: #cbb978; }
+  .kopf .rolle { display: block; font: 400 10.5pt/1.3 Georgia, 'Times New Roman', serif; letter-spacing: 0; color: #cbb978; margin-top: .4mm; }
   .kopf div { text-align: right; color: ${f.hell}; font-size: 8.5pt; }
   footer { position: fixed; bottom: 10mm; left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
   footer b { display: block; color: ${f.tiefe}; font-weight: 600; }
+  footer .rolle { display: block; font-weight: 400; color: ${f.leise}; }
   .adresse { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
   .an { font-size: 7.5pt; font-weight: 600; color: ${f.klein}; letter-spacing: .04em; margin-bottom: 1.5mm; }
   .meta { border-collapse: collapse; } .meta td { padding: .7mm 0 .7mm 10mm; vertical-align: top; }
@@ -1165,6 +1168,7 @@ function html(r, k, a) {
   .pos td b { font-weight: 600; } .pos ul { margin: 1mm 0 0; padding-left: 4mm; } .pos li::marker { color: ${f.akzent}; }
   .pos tr, .pos td, .ende { break-inside: avoid; page-break-inside: avoid; }
   .m { white-space: nowrap; } .pos .z, .summen .z { text-align: right; white-space: nowrap; }
+  .pos .mitte { text-align: center; white-space: nowrap; }
   .pos.tab { font-size: 8.4pt; } .pos.tab th, .pos.tab td { padding: 0.8mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
   .summen { margin: 2.5mm 0 4mm auto; border-collapse: collapse; width: 82mm; }
   .summen td { padding: 1.5mm 0; border-bottom: 1px solid ${f.linie}; } .summen td:first-child { color: ${f.leise}; }
