@@ -1076,7 +1076,7 @@ function html(r, k, a) {
 
   const spalten = [['Pos'], ['Datum'], [tabelle ? 'Unterrichtsfach / Kurs' : 'Leistung'], jc ? ['JC-Kd.-Nr.'] : null,
     [tabelle ? 'Honorar pro<br>Einheit' : 'Preis pro<br>Einheit', 'z'], [tabelle ? 'Anzahl' : 'Anz.', 'z'], ['Einheit'], ['Gesamt', 'z']].filter(Boolean);
-  const positionen = r.positionen.map((p, i) => `<tr><td class="m">${i + 1}</td><td class="m">${h(p.datum)}</td><td>${frei ? mitTitel(p.leistung) : zeilen(p.leistung)}</td>
+  const positionen = r.positionen.map((p, i) => `<tr><td class="m">${i + 1}</td><td class="m">${h(p.datum)}</td><td class="fach">${frei ? mitTitel(p.leistung) : zeilen(p.leistung)}</td>
     ${jc ? `<td class="m">${h(p.jc || '-')}</td>` : ''}<td class="z">${euro(p.satzCent)}</td><td class="z">${zahl(p.anzahl)}</td><td class="m">${h(p.einheit)}</td><td class="z"><b>${euro(zeileCent(p))}</b></td></tr>`).join('');
   const summe = euro(summeCent(r));
 
@@ -1086,7 +1086,7 @@ function html(r, k, a) {
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font: 9.2pt/1.42 'Work Sans', Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
   .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
-  .platz { height: 30mm; }
+  .platz { height: 40mm; }
   .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 11mm 16mm 7mm; margin-bottom: 9mm; background: ${f.tiefe}; border-bottom: 3px solid ${f.akzent}; }
   .kopf b { font: 600 15pt/1.2 Outfit, Helvetica, Arial, sans-serif; letter-spacing: -.01em; color: #fff; }
   .kopf div { text-align: right; color: ${f.hell}; font-size: 8.5pt; }
@@ -1103,8 +1103,9 @@ function html(r, k, a) {
   .pos td { padding: 2.5mm 2mm; border-bottom: 1px solid ${f.linie}; vertical-align: top; }
   .pos tbody tr:last-child td { border-bottom: 1.5px solid ${f.tiefe}; }
   .pos td b { font-weight: 600; } .pos ul { margin: 1mm 0 0; padding-left: 4mm; } .pos li::marker { color: ${f.akzent}; }
-  .pos tr, .ende { break-inside: avoid; }
+  .pos tr, .pos td, .ende { break-inside: avoid; page-break-inside: avoid; }
   .m { white-space: nowrap; } .pos .z, .summen .z { text-align: right; white-space: nowrap; }
+  .pos.tab { font-size: 8.4pt; } .pos.tab th, .pos.tab td { padding: 2mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
   .summen { margin: 2.5mm 0 4mm auto; border-collapse: collapse; width: 82mm; }
   .summen td { padding: 1.5mm 0; border-bottom: 1px solid ${f.linie}; } .summen td:first-child { color: ${f.leise}; }
   .summen .end td { border: 0; padding: 0; }
@@ -1119,7 +1120,7 @@ function html(r, k, a) {
   <table class="seite"><thead><tr><td>${kopf}</td></tr></thead><tfoot><tr><td><div class="platz"></div></td></tr></tfoot><tbody><tr><td>
   <div class="adresse"><div><div class="an">An</div>${zeilen(k.anschrift)}${k.ansprechperson ? '<br>' + h(k.ansprechperson) : ''}</div><table class="meta">${meta}</table></div><h1>${art}</h1>
   ${r.anrede ? `<p>${h(r.anrede)}</p>` : ''}${r.einleitung ? `<p>${zeilen(r.einleitung)}</p>` : ''}
-  <table class="pos"><thead><tr>${spalten.map(([s, klasse]) => `<th${klasse ? ` class="${klasse}"` : ''}>${s}</th>`).join('')}</tr></thead><tbody>${positionen}</tbody></table>
+  <table class="pos${tabelle ? ' tab' : ''}"><thead><tr>${spalten.map(([s, klasse]) => `<th${klasse ? ` class="${klasse}"` : ''}>${s}</th>`).join('')}</tr></thead><tbody>${positionen}</tbody></table>
   <div class="ende">
   <table class="summen"><tr><td>Zwischensumme</td><td class="z">${summe}</td></tr><tr><td>Umsatzsteuer (§ 19 UStG)</td><td class="z">0,00 €</td></tr>
   <tr class="end"><td colspan="2"><div><span>${r.angebot ? 'Voraussichtlicher Betrag' : 'Rechnungsbetrag'}</span>${summe}</div></td></tr></table>
