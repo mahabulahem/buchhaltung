@@ -67,6 +67,15 @@ async function zeigeRechnungen() {
         el('td', { textContent: euro(r.positionen.reduce((s, p) => s + Math.round(p.satzCent * p.anzahl), 0)) }),
         el('td', {},
           el('a', { href: '/vorschau?id=' + r.id, target: '_blank', textContent: 'Vorschau ' }),
+          r.status !== 'entwurf' ? knopf('Herunterladen', async () => {
+            let pfad = r.pdf;
+            if (!pfad && typeof Web !== 'undefined') return Web.oeffnen('/vorschau?id=' + r.id); // Web ohne gespeicherte PDF: zum Drucken öffnen
+            if (!pfad) { await api('/api/pdf', { id: r.id }); pfad = (await api('/api/rechnungen')).rechnungen.find(x => x.id === r.id)?.pdf; }
+            if (!pfad) return;
+            const a = el('a', { href: (await dateiHolen('/pdf?datei=' + encodeURIComponent(pfad), pfad.split('/').pop())).adresse, download: pfad.split('/').pop() });
+            document.body.append(a); a.click(); a.remove();
+          }) : null,
+          r.status !== 'entwurf' && r.pdf ? knopf('PDF ansehen', async () => dateiVorschau('/pdf?datei=' + encodeURIComponent(r.pdf), r.pdf.split('/').pop())) : null,
           r.status === 'entwurf'
             ? knopf('Bearbeiten', async () => bearbeiten(d, r, await weiterberechenbar()))
             : (!r.stornoVon ? knopf('Bearbeiten', async () => {
@@ -81,16 +90,7 @@ async function zeigeRechnungen() {
                 if (confirm(`Rechnung Nr. ${r.nummer} wirklich löschen? Die Nummer wird wieder frei. Eine bereits im Auftraggeber-Ordner gespeicherte PDF bleibt liegen und muss ggf. von Hand gelöscht werden.`)) { await api('/api/rechnung-loeschen', { id: r.id }); await zeigeRechnungen(); }
               }) : null),
           r.stornoVon ? null : knopf('Kopieren', async () => bearbeiten(d, { kunde: r.kunde, datum: heute(), anrede: r.anrede, einleitung: r.einleitung,
-            positionen: r.positionen.map(({ ausgabeId, ...p }) => ({ ...p, datum: '' })) }, await weiterberechenbar())),
-          r.status !== 'entwurf' ? knopf('PDF ⤓', async () => {
-            let pfad = r.pdf;
-            if (!pfad && typeof Web !== 'undefined') return Web.oeffnen('/vorschau?id=' + r.id); // Web ohne gespeicherte PDF: zum Drucken öffnen
-            if (!pfad) { await api('/api/pdf', { id: r.id }); pfad = (await api('/api/rechnungen')).rechnungen.find(x => x.id === r.id)?.pdf; }
-            if (!pfad) return;
-            const a = el('a', { href: '/pdf?datei=' + encodeURIComponent(pfad), download: pfad.split('/').pop(), target: '_blank' });
-            document.body.append(a); a.click(); a.remove();
-          }) : null,
-          r.status !== 'entwurf' && r.pdf ? knopf('PDF ansehen', async () => dateiVorschau('/pdf?datei=' + encodeURIComponent(r.pdf), r.pdf.split('/').pop())) : null))]),
+            positionen: r.positionen.map(({ ausgabeId, ...p }) => ({ ...p, datum: '' })) }, await weiterberechenbar()))))]),
         ...alte.map(e => [e.nummer, alteZeile(e)])].sort((a, b) => b[0] - a[0]).map(z => z[1])));
 }
 

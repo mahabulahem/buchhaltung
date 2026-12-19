@@ -38,7 +38,7 @@ function dateiKnoepfe(pfad, name) {
   };
   return el('span', { style: 'white-space:nowrap' },
     el('button', { type: 'button', className: 'mini', textContent: 'Vorschau', onclick: () => dateiVorschau(pfad, name) }), ' ',
-    el('button', { type: 'button', className: 'mini', textContent: '⤓', title: 'Herunterladen', ariaLabel: name + ' herunterladen', onclick: ev => laden(ev.currentTarget) }));
+    el('button', { type: 'button', className: 'mini', textContent: 'Herunterladen', ariaLabel: name + ' herunterladen', onclick: ev => laden(ev.currentTarget) }));
 }
 function dateiVorschau(pfad, name) {
   const inhalt = el('div', { style: 'overflow:auto;max-height:76vh;-webkit-overflow-scrolling:touch;background:#f2f2f0;border-radius:6px' }), fehler = el('p', { className: 'warn' });
