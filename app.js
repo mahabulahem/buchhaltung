@@ -441,6 +441,7 @@
     zeiger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
     document.body.append(zeiger);
     const SCHWELLE = 70;
+    const inhalt = document.getElementById('inhalt');
     let x0 = null, y0 = null, seite = null, fest = false, aktion = null;
     const weg = dx => seite === 'links' ? dx : -dx;
     const zeigen = (y, p) => {
@@ -451,42 +452,44 @@
       zeiger.style.opacity = String(Math.min(1, 0.3 + p * 0.9));
       zeiger.classList.toggle('bereit', p >= 1 && !!aktion);
     };
+    // Inhalt folgt dem Finger (wie bei iOS/Telegram), schnappt zurück oder gleitet weiter.
+    const schieben = dx => { if (inhalt) { inhalt.style.transition = 'none'; inhalt.style.transform = `translateX(${dx * 0.5}px)`; } };
+    const inhaltLoesen = sanft => { if (!inhalt) return; inhalt.style.transition = sanft ? 'transform .22s ease' : ''; inhalt.style.transform = ''; };
     const wegZeiger = () => { zeiger.style.transition = 'opacity .22s ease, transform .22s ease'; zeiger.style.opacity = '0'; zeiger.style.transform = ''; zeiger.classList.remove('bereit'); };
     addEventListener('touchstart', e => {
       x0 = null; seite = null; fest = false; aktion = null;
-      dbg.textContent = `TS#${++zc} n=${e.touches.length} dlg=${!!document.querySelector('dialog[open]')}`;
+      dbg.textContent = `TS#${++zc} n=${e.touches.length}`;
       if (e.touches.length !== 1 || document.querySelector('dialog[open]')) return;   // bei offenem Blatt/Dialog nichts
       const t = e.touches[0];
       if (t.clientX < 24 || t.clientX > innerWidth - 24) { dbg.textContent += ' RAND'; return; }   // äußerste Ränder gehören dem Browser
       x0 = t.clientX; y0 = t.clientY;
-      dbg.textContent += ` x=${Math.round(x0)}`;
     }, { passive: true });
     addEventListener('touchmove', e => {
       if (x0 === null) return;
       const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-      dbg.textContent = `TM dx=${Math.round(dx)} dy=${Math.round(dy)} fest=${fest} seite=${seite || '-'}`;
+      dbg.textContent = `TM dx=${Math.round(dx)} dy=${Math.round(dy)} fest=${fest}`;
       if (!fest) {
-        if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-        if (Math.abs(dx) <= Math.abs(dy)) { x0 = null; return; }    // senkrecht → normales Scrollen zulassen
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 16) { x0 = null; return; }   // klar senkrecht → scrollen lassen
+        if (Math.abs(dx) < 16 || Math.abs(dx) <= Math.abs(dy) * 1.2) return;            // noch unklar → auf ein klares Zeichen warten
         fest = true;
         seite = dx > 0 ? 'links' : 'rechts';
         aktion = seite === 'links' ? zielZurueck() : zielVor();
         zeiger.classList.toggle('rechts', seite === 'rechts');
         zeiger.classList.toggle('leer', !aktion);
       }
-      e.preventDefault();                                           // waagerecht gewischt → Seite nicht mitscrollen
       zeigen(t.clientY, Math.min(1, Math.max(0, weg(dx)) / SCHWELLE));
-    }, { passive: false });
+      if (aktion) schieben(dx);                                     // nur wenn es in die Richtung ein Ziel gibt
+    }, { passive: true });
     addEventListener('touchend', e => {
       if (x0 === null || !fest) { x0 = null; return; }
       const dx = e.changedTouches[0].clientX - x0;
       x0 = null;
       const ausgeloest = weg(dx) >= SCHWELLE && !!aktion;
-      dbg.textContent = `TE dx=${Math.round(dx)} seite=${seite} aktion=${!!aktion} → ${ausgeloest ? 'LOS' : 'nix'}`;
-      if (ausgeloest) aktion();
+      dbg.textContent = `TE dx=${Math.round(dx)} → ${ausgeloest ? 'LOS' : 'nix'}`;
+      if (ausgeloest) { aktion(); inhaltLoesen(false); } else inhaltLoesen(true);
       wegZeiger();
     }, { passive: true });
-    addEventListener('touchcancel', () => { x0 = null; fest = false; wegZeiger(); }, { passive: true });
+    addEventListener('touchcancel', () => { x0 = null; fest = false; inhaltLoesen(true); wegZeiger(); }, { passive: true });
   }
 
   async function start() {
