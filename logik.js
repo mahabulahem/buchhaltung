@@ -1231,6 +1231,9 @@ function html(r, k, a) {
   .pos tr, .pos td, .ende { break-inside: avoid; page-break-inside: avoid; }
   .m { white-space: nowrap; } .pos .z, .summen .z { text-align: right; white-space: nowrap; }
   .pos .mitte { text-align: center; white-space: nowrap; }
+  /* Zeilennummern und Gesamt-Spalte in Weinrot; Zwischensumme und Umsatzsteuer ebenso, in Halbfett */
+  .pos td:first-child, .pos td.z { color: #4a151e; }
+  .summen tr:not(.end) td, .summen tr:not(.end) td:first-child { color: #4a151e; font-weight: 600; }
   .pos.tab { font-size: 8.4pt; } .pos.tab th { padding: 2.2mm 1.3mm; } .pos.tab td { padding: 0.8mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
   .summen { margin: 2.5mm 0 6mm auto; border-collapse: collapse; width: 82mm; }
   .summen td { padding: 1.5mm 0; border-bottom: 1px solid ${f.linie}; } .summen td:first-child { color: ${f.leise}; }
