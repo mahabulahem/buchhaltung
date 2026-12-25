@@ -666,6 +666,37 @@ function ausgabeSpeichern(ordner, belege, e) {
 }
 
 // Entfernt nur den Eintrag. Die Belegdatei bleibt liegen.
+// Mehrere Ausgaben auf einmal eintragen (Jahr nacherfassen, Kontoauszug, Belege aus dem Eingang).
+// Erst wird alles geprüft; nur wenn jede Zeile in Ordnung ist, wird einmal gespeichert.
+function mehrereSpeichern(ordner, belege, posten) {
+  if (!Array.isArray(posten) || !posten.length) throw R.fehler('Es ist nichts zum Eintragen da.');
+  if (posten.length > 400) throw R.fehler('Bitte höchstens 400 Zeilen auf einmal.');
+  const db = laden(ordner);
+  const fertig = [], ausEingang = [];
+  const vorhandene = eingang(belege);
+  posten.forEach((e, i) => {
+    const zeile = n => R.fehler(`Zeile ${i + 1}: ${n}`);
+    const a = { id: 'a' + Date.now() + '-' + i, beleg: '' };
+    for (const feld of ['datum', 'haendler', 'kategorie', 'zahlungsart', 'auftraggeber', 'notiz', 'projekt']) a[feld] = text(e[feld]);
+    a.betragCent = e.betragCent;
+    if (!R.istDatum(a.datum)) throw zeile('Datum bitte als TT.MM.JJJJ.');
+    if (!Number.isInteger(a.betragCent) || a.betragCent <= 0) throw zeile('Betrag fehlt.');
+    if (!a.kategorie) throw zeile('Kategorie fehlt.');
+    if (e.eingang) {
+      if (!vorhandene.includes(e.eingang)) throw zeile(`Die Datei "${e.eingang}" ist nicht mehr im Eingang.`);
+      ausEingang.push([a, e.eingang]);
+    }
+    if (!db.kategorien.includes(a.kategorie)) db.kategorien.push(a.kategorie);
+    fertig.push(a);
+  });
+  // Erst jetzt wird etwas bewegt: Belege aus dem Eingang an ihren Platz, dann einmal speichern.
+  for (const [a, name] of ausEingang) a.beleg = ablegen(belege, a, path.join(inbox(belege), name), path.extname(name).toLowerCase());
+  db.ausgaben.push(...fertig);
+  speichern(ordner, db);
+  for (const [, name] of ausEingang) { try { fs.rmSync(path.join(inbox(belege), name)); } catch { /* bleibt liegen, schadet nicht */ } }
+  return { eingetragen: fertig.length };
+}
+
 function ausgabeLoeschen(ordner, id) {
   const db = laden(ordner);
   if (abgerechnet(ordner).has(id)) throw R.fehler('Diese Ausgabe steht auf einer Rechnung und bleibt erhalten.');
@@ -712,7 +743,7 @@ function uebersicht(ordner, belege) {
   };
 }
 
-module.exports = { abgerechnet, laden, eingang, ausName, ausgabeSpeichern, ausgabeLoeschen, belegInEingang, kategorieNeu, uebersicht };
+module.exports = { abgerechnet, laden, eingang, ausName, ausgabeSpeichern, mehrereSpeichern, ausgabeLoeschen, belegInEingang, kategorieNeu, uebersicht };
 
   },
   "./fahrten": function (module, exports, require, __dirname, process, Buffer) {

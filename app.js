@@ -265,6 +265,8 @@
     '/api/ausgabe': b => L('ausgaben').ausgabeSpeichern(DATEN, BELEGE, b),
     '/api/ausgabe-loeschen': b => L('ausgaben').ausgabeLoeschen(DATEN, b.id),
     '/api/kategorie': b => L('ausgaben').kategorieNeu(DATEN, b.name),
+    '/api/ausgaben-mehrere': b => L('ausgaben').mehrereSpeichern(DATEN, BELEGE, b.posten),
+    '/api/eingang-lesen': () => { throw nurAmMac(); },   // Texterkennung läuft nur auf dem Mac
     '/api/beleg-eingang': b => L('ausgaben').belegInEingang(BELEGE, b),
 
     '/api/mail': () => { throw nurAmMac(); },   // einen Mail-Entwurf mit Anhang kann nur das Mac-Programm anlegen
