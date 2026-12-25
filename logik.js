@@ -472,6 +472,18 @@ function zurueckEntwurf(ordner, id) {
   return r;
 }
 
+// Unterschrift nachträglich hinzufügen oder entfernen. Nummer, Inhalt und Betrag bleiben, wie sie sind.
+// Eine schon abgelegte PDF bleibt liegen; beim nächsten Herunterladen entsteht eine neue daneben.
+function unterschriftSetzen(ordner, id, mit) {
+  const db = alle(ordner);
+  const r = finden(db, id);
+  if ((r.unterschrift === true) === (mit === true)) return r;
+  r.unterschrift = mit === true;
+  if (r.status !== 'entwurf') r.pdf = '';
+  R.speichern(ordner, db, 'rechnungen.json');
+  return r;
+}
+
 // Eine abgeschlossene Rechnung einfach löschen (wie in Excel). Die höchste Nummer wird wieder frei.
 // Eine bereits abgelegte PDF im Auftraggeber-Ordner bleibt liegen (nicht automatisch gelöscht).
 function abgeschlosseneLoeschen(ordner, id) {
@@ -505,7 +517,7 @@ function pdfAblegen(ordner, pdfOrdner, id, erzeugen) {
   return r;
 }
 
-module.exports = { dokuNachtragen, vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent, untertitelNachtragen, absenderVon };
+module.exports = { dokuNachtragen, vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, unterschriftSetzen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent, untertitelNachtragen, absenderVon };
 
   },
   "./angebote": function (module, exports, require, __dirname, process, Buffer) {

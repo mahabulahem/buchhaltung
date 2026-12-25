@@ -22,7 +22,7 @@
   };
   const KNOPF = [
     [/^(Neue Rechnung|Neuer Kostenvoranschlag|Rechnung nachtragen)$/, 'blatt'], [/^Beleg erfassen$/, 'beleg'], [/^Fahrt eintragen$/, 'auto'], [/^Vorschau$|ansehen$/, 'auge'],
-    [/^(Bearbeiten|Ändern|Korrigieren)$/, 'stift'], [/^Löschen$/, 'eimer'], [/^Stornieren$/, 'zurueck'], [/^Kopieren$/, 'doppelt'], [/^PDF erzeugen$|\+ PDF/, 'pdf'], [/^Mailtext$/, 'brief'],
+    [/^(Bearbeiten|Ändern|Korrigieren)$|^Unterschrift /, 'stift'], [/^Löschen$/, 'eimer'], [/^Stornieren$/, 'zurueck'], [/^Kopieren$/, 'doppelt'], [/^PDF erzeugen$|\+ PDF/, 'pdf'], [/^Mailtext$/, 'brief'],
     [/^versendet$/, 'flieger'], [/^bezahlt$/, 'haken'], [/speichern$|^Speichern$/, 'haken'], [/^Nummer \d+ vergeben$/, 'raute'], [/^Berechnen$/, 'rechner'], [/herunterladen$|^Herunterladen$/i, 'holen'],
     [/^(Schließen|Abbrechen)$/, 'kreuz'], [/^(Erfassen|Neue Kategorie|Projekt anlegen)$/, 'plus'], [/^Nachweise/, 'klammer'], [/^In Rechnung umwandeln$/, 'tausch'], [/^Lücke begründen$/, 'rede'],
     [/^Abschließen/, 'haken'],

@@ -235,7 +235,11 @@
     '/api/fahrten': fahrten,
     '/api/ausgaben': () => L('ausgaben').uebersicht(DATEN, BELEGE),
     '/api/abgabe': angaben => L('abgabe').rechnen(DATEN, BELEGE, jahrPruefen(angaben)),
-    '/api/doku': async () => L('doku').uebersicht(await dokuDatei()),
+    '/api/doku': async () => {
+      const u = L('doku').uebersicht(await dokuDatei());
+      const benutzt = new Set(L('rechnungen').alle(DATEN).rechnungen.filter(r => r.sdMonat && !r.stornoVon).map(r => r.sdMonat));
+      return { monate: u.monate.map(m => ({ ...m, fakturiert: benutzt.has(m.monat) })) };
+    },
     '/api/doku-vorschlag': async q => L('doku').vorschlag(await dokuDatei(), q.monat || ''),
   };
 
@@ -249,6 +253,7 @@
     '/api/entwurf-loeschen': b => L('rechnungen').entwurfLoeschen(DATEN, b.id),
     '/api/abschliessen': b => { L('rechnungen').abschliessen(DATEN, b.id); },
     '/api/rechnung-oeffnen': b => ({ id: L('rechnungen').zurueckEntwurf(DATEN, b.id).id }),
+    '/api/rechnung-unterschrift': b => { L('rechnungen').unterschriftSetzen(DATEN, b.id, b.mit); },
     '/api/rechnung-loeschen': b => L('rechnungen').abgeschlosseneLoeschen(DATEN, b.id),
     '/api/storno': b => ({ id: L('rechnungen').stornoEntwurf(DATEN, Number(b.nummer), b.heute).id }),
     // Auftraggeber, Projekte, Vorlagen.

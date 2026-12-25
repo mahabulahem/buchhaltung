@@ -56,6 +56,8 @@ window.Einstellungen = (() => {
     'Ziel': 'الوجهة', 'Zweck': 'الغرض', 'Besucht': 'الجهة المزارة', 'Kilometerstand danach': 'عدّاد الكيلومترات بعد الرحلة', 'Kilometerstand davor': 'عدّاد الكيلومترات قبل الرحلة', 'Fahrt': 'الرحلة', 'km': 'كم',
     'Kilometer (einfache Strecke)': 'الكيلومترات (ذهاب فقط)', 'Hin und zurück': 'ذهاب وعودة', 'hin und zurück': 'ذهاب وعودة', 'Kilometer in Google Maps nachsehen': 'شوف الكيلومترات على Google Maps',
     'Route als Bild (optional)': 'صورة المسار (اختياري)', 'Einladung / Flyer (optional)': 'الدعوة / الفلاير (اختياري)', 'Der Tachostand ist freiwillig. Steht er da, zählt er statt der Kilometer oben.': 'العدّاد اختياري. إذا كتبته، يُحسب هو بدل الكيلومترات فوق.',
+    'Unterschrift hinzufügen': 'إضافة التوقيع', 'Unterschrift entfernen': 'إزالة التوقيع',
+    'Mit Unterschrift (sonst nur der Name)': 'مع توقيع (وإلا الاسم فقط)',
     'Neue Fahrt': 'رحلة جديدة', 'Rückfahrt gleich mit eintragen (gleiche Strecke)': 'تسجيل رحلة العودة معها (نفس المسافة)', 'Abrechnung und Export': 'كشف الحساب والتصدير', 'Fahrzeug': 'السيارة', 'Kennzeichen': 'رقم اللوحة',
     'Von': 'من', 'Start': 'نقطة الانطلاق', 'Rückfahrt': 'العودة', 'Umweg': 'طريق أطول', 'Anlass': 'المناسبة', 'Route': 'المسار', 'Tage': 'أيام',
     // Übersicht und Texte

@@ -35,7 +35,7 @@ window.PdfBauen = (() => {
     await new Promise(ok => { rahmen.onload = ok; document.body.append(rahmen); });
     const doc = rahmen.contentDocument;
     await doc.fonts.ready;
-    const kopf = doc.querySelector('.kopf'), zelle = doc.querySelector('.seite > tbody > tr > td');
+    const kopf = doc.querySelector('.kopf'), luft = doc.querySelector('.kopfluft'), zelle = doc.querySelector('.seite > tbody > tr > td');
     const fest = ['.wm', '.wasser', 'footer'].map(s => doc.querySelector(s)).filter(Boolean);
     // Die Goldkante unter dem Kopf ist in der Vorlage ein Verlaufsrand; der wird hier als eigener Streifen gezeichnet.
     const kante = doc.createElement('div');
@@ -54,7 +54,7 @@ window.PdfBauen = (() => {
     doc.body.replaceChildren();
     while (rest.length && seiten.length < 40) {
       const blatt = Object.assign(doc.createElement('div'), { className: 'blatt' }), inhalt = Object.assign(doc.createElement('div'), { className: 'inhalt' });
-      blatt.append(...fest.map(e => e.cloneNode(true)), kopf.cloneNode(true), inhalt);
+      blatt.append(...fest.map(e => e.cloneNode(true)), kopf.cloneNode(true), ...(luft ? [luft.cloneNode(true)] : []), inhalt);   // ohne „kopfluft“ rutscht die Anschrift unter den Kopf
       inhalt.append(...rest);
       doc.body.append(blatt);
       seiten.push(blatt);

@@ -81,6 +81,9 @@ async function zeigeRechnungen() {
                 await api('/api/rechnung-oeffnen', { id: r.id });
                 bearbeiten(d, { ...r, status: 'entwurf', nummer: null, pdf: '' }, await weiterberechenbar());
               }) : null),
+          r.status !== 'entwurf' ? knopf(r.unterschrift ? 'Unterschrift entfernen' : 'Unterschrift hinzufügen', async () => {
+            await api('/api/rechnung-unterschrift', { id: r.id, mit: !r.unterschrift }); await zeigeRechnungen();
+          }) : null,
           r.status === 'entwurf'
             ? knopf('Löschen', async () => {
                 if (confirm('Diesen Entwurf (ohne Nummer) löschen?')) { await api('/api/entwurf-loeschen', { id: r.id }); await zeigeRechnungen(); }

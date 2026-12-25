@@ -11,6 +11,7 @@ function bearbeiten(d, r, ausgaben) {
   const layout = auswahl([['', 'wie beim Auftraggeber'], ['tabelle', 'Kurstabelle'], ['frei', 'Freier Auftrag'], ['brief', 'Regelmäßiger Auftrag']], r.layout || '', 'Vorlage');
   const farbe = auswahl([['', 'wie beim Auftraggeber'], ['gold', 'Dunkelgrün und Gold'], ['tiefsee', 'Dunkelblau und Türkis']], r.farbe || '', 'Farben');
   const zusatz = el('textarea', { rows: 2, value: r.zusatz || '', placeholder: 'Uhrzeit: 16:00 – 18:00 Uhr' });
+  const unterschrift = el('input', { type: 'checkbox', checked: r.unterschrift === true, ariaLabel: 'Mit Unterschrift' });
   const anrede = feld('z. B. Sehr geehrte Frau …,', r.anrede);
   const einleitung = el('textarea', { rows: 2, value: r.einleitung || '' });
   // Der sichtbare Name des Feldes zählt (nicht der Platzhalter), auch für Vorlese-Programme.
@@ -21,7 +22,7 @@ function bearbeiten(d, r, ausgaben) {
   const zeileCent = z => { try { return Math.round((centAus(z.satz.value) || 0) * ((centAus(z.anzahl.value) || 0) / 100)); } catch { return 0; } };
 
   const werte = () => ({
-    id: r.id, layout: layout.value, farbe: farbe.value, zusatz: zusatz.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
+    id: r.id, sdMonat: r.sdMonat || '', layout: layout.value, farbe: farbe.value, unterschrift: unterschrift.checked, zusatz: zusatz.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
     positionen: zeilen.map(z => ({ datum: z.datum.value, leistung: z.leistung.value, jc: z.jc.value, satzCent: centAus(z.satz.value),
       anzahl: (centAus(z.anzahl.value) || 0) / 100, einheit: z.einheit.value, ausgabeId: z.ausgabeId })),
   });
@@ -125,7 +126,8 @@ function bearbeiten(d, r, ausgaben) {
       el('div', { className: 'editor-mehr', style: 'margin:0' }, vorlageSpeichern, knopf(kv ? 'Speichern' : 'Entwurf speichern', async () => { await speichern(); await zurueck(); }))),
     el('div', { className: 'editor-links' },
       el('section', { className: 'karte' }, el('div', { className: 'editor-felder' }, beschriftet('Auftraggeber', kundeWahl), beschriftet('Rechnungsdatum', datum),
-        ...(kv ? [beschriftet('Gültig bis (optional)', gueltig)] : [beschriftet('Leistung von', von), beschriftet('bis (leer = ein Tag)', bis)]))),
+        ...(kv ? [beschriftet('Gültig bis (optional)', gueltig)] : [beschriftet('Leistung von', von), beschriftet('bis (leer = ein Tag)', bis)])),
+        kv ? '' : el('label', { style: 'display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;margin-top:12px;cursor:pointer' }, unterschrift, el('span', { textContent: 'Mit Unterschrift (sonst nur der Name)' }))),
       el('section', { className: 'karte' }, el('h2', { textContent: 'Leistungen' }), liste,
         el('div', { className: 'editor-mehr' },
           mitPlus(knopf('+ Zeile', async () => zeile({ datum: letzteDatum() }))),
