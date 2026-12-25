@@ -1384,20 +1384,45 @@ function unterschriftBlock(r, nr, a) {
   return `<div class="unter">${r.unterschrift ? unterschriftGrund(nr, r.datum) : ''}<img alt="" src="${bild}"></div>`;
 }
 
-// Feines Sternnetz hinter der Unterschrift: nur einfache Linien mit eigener Deckkraft (wie der Seitenhintergrund), dazu eine winzige Zeile mit Rechnungsnummer und Datum.
+// Feines Sternnetz genau hinter Name und Unterschrift: beginnt an der Textkante und ist so breit wie das Bild (50 mm).
+// Nur einfache Linien mit eigener Deckkraft (wie der Seitenhintergrund), dazu eine winzige Zeile mit Rechnungsnummer und Datum.
 function unterschriftGrund(nr, datum) {
-  const W = 66, H = 46, cx = W / 2, cy = H / 2, Z = 8.5, R = 3.6, q = R * .7071, teile = [];
+  const W = 50, H = 37, R = 3.6, q = R * .7071, NX = 5, NY = 7, zx = (W - 2 * R) / NX, zy = (H - 2 * R) / NY, teile = [];
   const stern = (x, y) => `M${(x - q).toFixed(2)} ${(y - q).toFixed(2)} h${(2 * q).toFixed(2)} v${(2 * q).toFixed(2)} h-${(2 * q).toFixed(2)} z M${x.toFixed(2)} ${(y - R).toFixed(2)} L${(x + R).toFixed(2)} ${y.toFixed(2)} L${x.toFixed(2)} ${(y + R).toFixed(2)} L${(x - R).toFixed(2)} ${y.toFixed(2)} z`;
-  for (let j = 0; j * Z / 2 < H + Z; j++) for (let i = 0; i * Z < W + Z; i++) {
-    const x = i * Z + (j % 2 ? Z / 2 : 0) - Z / 2, y = j * Z / 2 - Z / 4;
-    const d = Math.hypot((x - cx) / (W / 2), (y - cy) / (H / 2));
-    if (d >= .98 || x < 0 || y < 0 || x > W || y > H) continue;
-    const o = .62 * Math.pow(1 - d, .9);
-    if (o > .015) teile.push(`<path stroke-opacity="${o.toFixed(3)}" d="${stern(x, y)}"/>`);
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX - j % 2; i++) {
+    const x = R + (i + (j % 2) / 2) * zx, y = R + j * zy;
+    const d = Math.min(1, Math.hypot((x - W / 2) / (W / 2), (y - H / 2) / (H / 2)));
+    teile.push(`<path stroke-opacity="${(.2 + .38 * (1 - d)).toFixed(3)}" d="${stern(x, y)}"/>`);
   }
   const mikro = h(`${nr} · ${datum} · `).repeat(4), zeilen_ = [];
-  for (let y = 9; y < H - 4; y += 7.7) zeilen_.push(`<text x="9" y="${y.toFixed(1)}" font-size="1.05" font-family="Rubik, Helvetica, Arial, sans-serif" fill="#8b7f58" fill-opacity=".38" stroke="none" letter-spacing=".12" xml:space="preserve">${mikro}</text>`);
-  return `<svg class="grund" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" fill="none" stroke="#b9a779" stroke-width=".24">${teile.join('')}${zeilen_.join('')}</svg>`;
+  for (let y = 3; y < H; y += 7.75) zeilen_.push(`<text x="0" y="${y.toFixed(2)}" textLength="${W}" font-size="1.05" font-family="Rubik, Helvetica, Arial, sans-serif" fill="#8b7f58" fill-opacity=".38" stroke="none" xml:space="preserve">${mikro.replace(/ · $/, '')}</text>`);
+  // Die Lage steht am umgebenden div, nicht am svg: Der PDF-Baustein der Web-Version rechnet sie beim svg sonst doppelt.
+  return `<div class="grund"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${W} ${H}" fill="none" stroke="#b9a779" stroke-width=".24">${teile.join('')}${zeilen_.join('')}</svg></div>`;
+}
+
+// Name und Berufsbezeichnung im Kopf: beide Zeilen genau gleich breit und mit derselben erhabenen Kante.
+// Als svg, weil textLength die Breite auf jedem Gerät festlegt. Maße in pt.
+function kopfName(name, rolle) {
+  const g1 = 15, breit = Math.round(name.length * g1 * .67), g2 = rolle ? Math.min(13.2, breit / (rolle.length * .455)) : 0;
+  const zeile = (text, y, g, dick) => [[1.1, 2, '#000'], [.6, 1.2, '#000'], [0, -.5, '#dccb9c'], [0, 0, '#b9a779']].map(([x, dy, farbe]) =>
+    `<text x="${(x * .75 * g / g1).toFixed(2)}" y="${(y + dy * .75 * g / g1).toFixed(2)}" textLength="${breit}" font-size="${g.toFixed(2)}" font-weight="${dick}" fill="${farbe}">${h(text)}</text>`).join('');
+  const hoch = rolle ? 36 : 20;
+  return `<svg class="name" xmlns="http://www.w3.org/2000/svg" width="${breit + 2}pt" height="${hoch}pt" viewBox="0 0 ${breit + 2} ${hoch}" font-family="Georgia, 'Times New Roman', serif">${zeile(name, 14.5, g1, 700)}${rolle ? zeile(rolle, 31, g2, 400) : ''}</svg>`;
+}
+
+// Khatam-Sterne im Kopf: an beiden Rändern kaum sichtbar, zur Mitte hin ganz weg. Einfache Linien ohne Masken.
+let kopfMuster_;
+function kopfMuster() {
+  if (kopfMuster_) return kopfMuster_;
+  const W = 595.276, Z = 22, H = 66, c = 15, R = 12.6, q = R * .7071, k = Z / 30, teile = [];
+  const stern = `M${c - q} ${c - q} h${2 * q} v${2 * q} h-${2 * q} z M${c} ${c - R} L${c + R} ${c} L${c} ${c + R} L${c - R} ${c} z M0 ${c} H${c - R} M${c + R} ${c} H30 M${c} 0 V${c - R} M${c} ${c + R} V30`;
+  const n = Math.ceil(W / Z), x0 = (W - n * Z) / 2;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * Z, rand = Math.min(x + Z / 2, W - x - Z / 2), o = .27 * Math.pow(Math.max(0, 1 - rand / 215), 1.3);
+    if (o < .012) continue;
+    for (let y = 0; y < H; y += Z) teile.push(`<path stroke-opacity="${o.toFixed(3)}" transform="translate(${x.toFixed(2)} ${y}) scale(${k.toFixed(4)})" d="${stern}"/>`);
+  }
+  return kopfMuster_ = `<div class="muster"><svg xmlns="http://www.w3.org/2000/svg" width="${W}pt" height="${H}pt" viewBox="0 0 ${W} ${H}" fill="none" stroke="#c8b88a" stroke-width=".6">${teile.join('')}</svg></div>`;
 }
 
 function html(r, k, a) {
@@ -1416,7 +1441,7 @@ function html(r, k, a) {
   const rolle = a.untertitel ? `<span class="rolle">${h(a.untertitel)}</span>` : '';
   // „Ansprechpartner(in): Name" → „z. Hd. Name" (nur Anzeige; die Daten bleiben unverändert)
   const ansprech = k.ansprechperson ? 'z. Hd. ' + k.ansprechperson.replace(/^\s*Ansprechpartner(in)?\s*:?\s*/i, '').trim() : '';
-  const kopf = `<div class="kopf"><b>${h(a.name)}${rolle}</b><div>${h(a.strasse)}, ${h(a.ort)}<br>${[k.absenderEmail, a.mobil].filter(Boolean).map(h).join(' · ')}</div></div>`;
+  const kopf = `<div class="kopf">${kopfMuster()}${kopfName(String(a.name ?? ''), String(a.untertitel ?? ''))}<div class="kontakt">${h(a.strasse)}, ${h(a.ort)}<br>${[k.absenderEmail, a.mobil].filter(Boolean).map(h).join(' · ')}</div></div>`;
   const fuss = `<div><b>${h(a.name)}${rolle}</b>${h(a.strasse)}, ${h(a.ort)}<br>St.-Nr.: ${h(a.steuernummer)}</div>
     <div><b>Kontakt</b>${h(k.absenderEmail)}<br>Mobil: ${h(a.mobil)}</div>
     <div><b>Bankverbindung</b>${h(a.bank)}<br>Kontoinhaber: ${h(a.name)}<br>IBAN: ${h(a.iban)}<br>BIC: ${h(a.bic)}</div>`;
@@ -1434,10 +1459,10 @@ function html(r, k, a) {
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font: 9.2pt/1.562 Rubik, Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
   .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
-  .kopf { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 2.4mm 16mm 3.5mm; margin-bottom: 5mm; background: ${f.fuell}; border-bottom: 3px solid; border-image: linear-gradient(to bottom, #ead9a6, ${f.akzent} 55%, #8a6c16) 1; box-shadow: 0 4px 4px -2px rgba(0,0,0,.32); }
-  .kopf b { font: 600 15pt/1.2 Georgia, 'Times New Roman', serif; letter-spacing: -.01em; color: #b9a779; text-shadow: 0 -0.5px 0 #dccb9c, 0.6px 1.2px 0 #000, 1.1px 2px 0 #000; }
-  .kopf .rolle { display: block; font: 400 12pt/1.3 Georgia, 'Times New Roman', serif; letter-spacing: normal; color: #b9a779; margin-top: .4mm; text-shadow: none; }
-  .kopf div { text-align: left; color: #fff; font-size: 8.5pt; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0.5px 1px 0 #02221d, 0.9px 1.6px 0 #02221d; }
+  .kopf { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding: 2.4mm 16mm 3.5mm; margin-bottom: 5mm; background: ${f.fuell}; border-bottom: 3px solid; border-image: linear-gradient(to bottom, #ead9a6, ${f.akzent} 55%, #8a6c16) 1; box-shadow: 0 4px 4px -2px rgba(0,0,0,.32); }
+  .kopf .name { display: block; flex: none; position: relative; margin-bottom: -.6mm; }
+  .kopf .muster { position: absolute; inset: 0; overflow: hidden; } .muster svg { display: block; }
+  .kopf .kontakt { position: relative; text-align: left; color: #fff; font-size: 8.5pt; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0.5px 1px 0 #02221d, 0.9px 1.6px 0 #02221d; }
   footer { position: fixed; top: 297mm; transform: translateY(calc(-100% - 2mm)); left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
   footer b { display: block; color: ${f.tiefe}; font-weight: 600; }
   footer .rolle { display: block; font-weight: 400; color: ${f.tiefe}; }
@@ -1473,7 +1498,7 @@ function html(r, k, a) {
   .hinweis { font-size: 8.5pt; color: ${f.tiefe}; margin: 0 0 4mm; } .summen + .hinweis { margin-top: 6mm; } .hinweis b { color: ${f.tiefe}; font-weight: 600; }
   .gruss { margin: 4mm 0 1mm; font-size: 8.5pt; color: ${f.tiefe}; }
   .unter { margin-top: 3mm; position: relative; width: 50mm; } .unter img { display: block; width: 50mm; height: auto; position: relative; }
-  .unter .grund { position: absolute; left: -8mm; top: -6mm; width: 66mm; height: 46mm; }
+  .unter .grund { position: absolute; left: 0; top: -1.4mm; width: 50mm; height: 37mm; } .grund svg { display: block; }
   .wm { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; } .wm svg { width: 100%; height: 100%; display: block; }
   .wasser { position: fixed; top: 40%; left: 10%; font-size: 80pt; color: #d0000018; transform: rotate(-30deg); }
   </style>
