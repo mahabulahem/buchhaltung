@@ -171,8 +171,8 @@ function statusZelle(e) {
       titel('Rechnungen');
       await zeigeRechnungen();
     }),
-    knopf('Mailtext', async () => mailtext(e)),
-    e.versendet && !e.bezahlt && !e.storniertDurch && !e.stornoVon ? knopf('Erinnerung', async () => mailtext(e, 'erinnerung')) : null,
+    knopf('Mailtext', async () => mailtext(e, 'rechnung', setzen)),
+    e.versendet && !e.bezahlt && !e.storniertDurch && !e.stornoVon ? knopf('Erinnerung', async () => mailtext(e, 'erinnerung', setzen)) : null,
     e.stornoVon || e.storniertDurch ? null : knopf('Korrigieren', async () => korrektur(e)),
     e.korrekturen?.length ? el('div', { className: 'klein', textContent: `korrigiert am ${new Date(e.korrekturen.at(-1).am).toLocaleDateString('de-DE')}: ${e.korrekturen.at(-1).grund}` }) : null);
 }
@@ -203,7 +203,7 @@ function korrektur(e) {
 }
 
 // Nur ein Entwurf zum Kopieren. Das Programm versendet nichts: Es öffnet höchstens eine Mail, die noch dasteht.
-async function mailtext(e, art = 'rechnung') {
+async function mailtext(e, art = 'rechnung', setzen = null) {
   const gruss = `Mit freundlichen Grüßen\n${Web.absenderName()}`;
   let k = null;
   try { k = (await api('/api/rechnungen')).kunden.find(x => x.name === e.auftraggeber) || null; } catch { /* ohne Kundendaten: allgemeine Anrede */ }
@@ -223,10 +223,23 @@ async function mailtext(e, art = 'rechnung') {
   kopieren.onclick = async () => { try { await navigator.clipboard.writeText(feldText.value); kopieren.textContent = 'Kopiert'; } catch { feldText.select(); } };
   const oeffnen = el('a', { textContent: 'In Mail-Programm öffnen', href: adresse() });
   feldText.oninput = () => { oeffnen.href = adresse(); };
+  // Nach dem Öffnen gleich das Versanddatum eintragen – das wird sonst gern vergessen.
+  const merken = art === 'rechnung' && setzen && !e.versendet
+    ? el('input', { type: 'checkbox', checked: true, ariaLabel: 'Als heute versendet eintragen' }) : null;
+  const fertig = async () => { box.remove(); if (merken?.checked) await setzen({ versendet: tagHeute() }); };
+  oeffnen.onclick = () => { if (merken?.checked) setTimeout(fertig, 400); };
+  const mitAnhang = typeof Web === 'undefined' && art === 'rechnung'
+    ? el('button', { type: 'button', className: 'haupt', textContent: 'In Apple Mail öffnen, mit PDF im Anhang' }) : null;
+  if (mitAnhang) mitAnhang.onclick = () => tun(mitAnhang, async () => {
+    await api('/api/mail', { nummer: e.nummer, an: k?.email || '', betreff, text: feldText.value });
+    await fertig();
+  });
   const box = el('dialog', { className: 'box', style: 'width:min(640px,92vw)' },
     el('b', { textContent: 'Betreff: ' + betreff }), feldText,
     el('p', { className: 'klein', textContent: k?.email ? `Empfänger: ${k.email}` : 'Für diesen Auftraggeber ist keine E-Mail-Adresse hinterlegt.' }),
-    el('p', {}, oeffnen, art === 'erinnerung' ? '' : ' (PDF selbst anhängen) '),
+    merken ? el('p', {}, el('label', {}, merken, ' Rechnung als heute versendet eintragen')) : null,
+    mitAnhang ? el('p', {}, mitAnhang) : null,
+    el('p', {}, oeffnen, mitAnhang ? ' (ohne Anhang)' : art === 'erinnerung' ? '' : ' (PDF selbst anhängen) '),
     el('p', {}, kopieren, ' ', el('button', { type: 'button', textContent: 'Schließen', onclick: () => box.remove() })));
   document.body.append(box);
   box.showModal();

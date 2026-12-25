@@ -267,6 +267,7 @@
     '/api/kategorie': b => L('ausgaben').kategorieNeu(DATEN, b.name),
     '/api/beleg-eingang': b => L('ausgaben').belegInEingang(BELEGE, b),
 
+    '/api/mail': () => { throw nurAmMac(); },   // einen Mail-Entwurf mit Anhang kann nur das Mac-Programm anlegen
     '/api/nachweis': b => L('nachweise').hinzufuegen(DATEN, b),
     '/api/nachweis-entfernen': b => L('nachweise').entfernen(DATEN, b),
     // Korrektur einer Rechnung, die nicht im Programm geschrieben wurde (gleiche Regel wie am Mac).
