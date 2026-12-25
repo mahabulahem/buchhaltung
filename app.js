@@ -260,7 +260,7 @@
     '/api/angebot': b => ({ id: L('angebote').angebotSpeichern(DATEN, b).id }),
     '/api/angebot-loeschen': b => L('angebote').angebotLoeschen(DATEN, b.id),
     // Fahrtenbuch.
-    '/api/fahrt': b => { L('fahrten').neu(DATEN, b); },
+    '/api/fahrt': b => ({ id: L('fahrten').neu(DATEN, b).id }),
     '/api/fahrt-storno': b => L('fahrten').stornieren(DATEN, b),
     '/api/fahrzeug': b => L('fahrten').fahrzeugSpeichern(DATEN, b),
     // Ausgaben (Beleg-Foto wird als Bild ins OneDrive geladen).

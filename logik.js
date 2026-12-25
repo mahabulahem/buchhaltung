@@ -776,6 +776,10 @@ const speichern = (ordner, db) => R.speichern(ordner, db, 'fahrten.json');
 const text = v => String(v ?? '').trim();
 const iso = d => d.split('.').reverse().join('-');
 const gueltige = db => db.fahrten.filter(f => !f.storniert);
+// Der Tachostand ist freiwillig: Für die Kilometerpauschale reichen Datum, Strecke, Zweck und Kilometer.
+const mitTacho = f => Number.isInteger(f.kmStart) && Number.isInteger(f.kmEnde);
+const kmVon = f => mitTacho(f) ? f.kmEnde - f.kmStart : f.km;
+const nach = f => f.ziel + (f.zurueck ? ' und zurück' : '');
 
 function fahrzeugSpeichern(ordner, a) {
   const db = laden(ordner);
@@ -795,15 +799,26 @@ function neu(ordner, a, jetzt = new Date()) {
   const alter = Math.floor((jetzt - new Date(iso(f.datum) + 'T00:00:00')) / 864e5);
   if (!(alter >= 0)) throw R.fehler('Das Datum liegt in der Zukunft oder ist ungültig.');
   if (!ARTEN.includes(f.art)) throw R.fehler('Bitte die Art der Fahrt wählen.');
-  f.kmStart = Number(a.kmStart);
-  f.kmEnde = Number(a.kmEnde);
-  if (!Number.isInteger(f.kmStart) || !Number.isInteger(f.kmEnde) || f.kmEnde <= f.kmStart)
-    throw R.fehler('Kilometerstand Beginn und Ende als ganze Zahlen angeben (Ende größer als Beginn).');
+  f.zurueck = !!a.zurueck; // Hin- und Rückweg sind eine Fahrt: ein Eintrag, einmal Nachweise.
+  if (text(a.kmEnde)) {
+    f.kmStart = text(a.kmStart) ? Number(a.kmStart) : NaN;
+    f.kmEnde = Number(a.kmEnde);
+    if (!mitTacho(f) || f.kmEnde <= f.kmStart)
+      throw R.fehler('Kilometerstand Beginn und Ende als ganze Zahlen angeben (Ende größer als Beginn).');
+  } else {
+    // Ohne Tacho: a.km ist die einfache Strecke, z. B. aus Google Maps ("92,4").
+    const einfach = /^\d{1,4}([.,]\d{1,2})?$/.test(text(a.km)) ? Number(text(a.km).replace(',', '.')) : 0;
+    f.km = Math.round(einfach * (f.zurueck ? 2 : 1));
+    if (f.km < 1) throw R.fehler('Bitte die Kilometer der einfachen Strecke angeben, z. B. 92 oder 92,4.');
+  }
   if (f.art === 'betrieblich' && !(f.start && f.ziel && f.zweck && f.kontakt))
     throw R.fehler('Betriebliche Fahrt: Start, Ziel, Zweck und besuchte Person/Firma sind Pflicht.');
-  const ueber = gueltige(db).find(x => f.kmStart < x.kmEnde && f.kmEnde > x.kmStart);
+  const doppelt = gueltige(db).find(x => ['datum', 'start', 'ziel', 'zweck', 'art'].every(k => x[k] === f[k]) && kmVon(x) === kmVon(f));
+  if (doppelt && !mitTacho(f)) throw R.fehler(`Diese Fahrt ist schon eingetragen (Nr. ${doppelt.nr}).`);
+  const tacho = mitTacho(f) ? gueltige(db).filter(mitTacho) : [];
+  const ueber = tacho.find(x => f.kmStart < x.kmEnde && f.kmEnde > x.kmStart);
   if (ueber) throw R.fehler(`Die Kilometer überschneiden sich mit Fahrt ${ueber.nr} (${ueber.datum}, ${ueber.kmStart}–${ueber.kmEnde}).`);
-  const falsch = gueltige(db).find(x => (x.kmEnde <= f.kmStart && iso(x.datum) > iso(f.datum)) || (x.kmStart >= f.kmEnde && iso(x.datum) < iso(f.datum)));
+  const falsch = tacho.find(x => (x.kmEnde <= f.kmStart && iso(x.datum) > iso(f.datum)) || (x.kmStart >= f.kmEnde && iso(x.datum) < iso(f.datum)));
   if (falsch) throw R.fehler(`Datum und Kilometerstand passen nicht zu Fahrt ${falsch.nr} (${falsch.datum}).`);
   Object.assign(f, { nr: db.fahrten.length + 1, id: 'f' + jetzt.getTime() + '-' + db.fahrten.length, erfasst: jetzt.toISOString(), spaet: alter > SPAET_TAGE });
   db.fahrten.push(f);
@@ -820,14 +835,21 @@ function stornieren(ordner, a) {
   speichern(ordner, db);
 }
 
-// In Kilometerreihenfolge; "luecke" = nicht erfasste Kilometer vor dieser Fahrt.
+// Nach Datum, am selben Tag nach Tachostand; "luecke" = nicht erfasste Kilometer vor dieser Fahrt.
+// Fahrten ohne Tachostand zwischen zwei Ständen zählen als erfasst.
 function liste(ordner) {
   const db = laden(ordner);
-  let ende = null;
-  const fahrten = [...db.fahrten].sort((a, b) => a.kmStart - b.kmStart || a.nr - b.nr).map(f => {
-    const luecke = !f.storniert && ende !== null && f.kmStart > ende ? f.kmStart - ende : 0;
-    if (!f.storniert) ende = f.kmEnde;
-    return { ...f, km: f.kmEnde - f.kmStart, betragCent: f.art === 'betrieblich' ? (f.kmEnde - f.kmStart) * KM_CENT : 0, luecke };
+  let ende = null, ohneStand = 0;
+  const reihe = (a, b) => iso(a.datum).localeCompare(iso(b.datum)) || mitTacho(b) - mitTacho(a) || (mitTacho(a) ? a.kmStart - b.kmStart : 0) || a.nr - b.nr;
+  const fahrten = [...db.fahrten].sort(reihe).map(f => {
+    let luecke = 0;
+    if (!f.storniert && mitTacho(f)) {
+      if (ende !== null) luecke = Math.max(0, f.kmStart - ende - ohneStand);
+      ende = f.kmEnde;
+      ohneStand = 0;
+    } else if (!f.storniert) ohneStand += f.km;
+    const km = kmVon(f);
+    return { ...f, km, betragCent: f.art === 'betrieblich' ? km * KM_CENT : 0, luecke };
   });
   return { fahrzeug: db.fahrzeug, arten: ARTEN, kmCent: KM_CENT, letzterStand: ende, fahrten };
 }
@@ -848,7 +870,7 @@ function auswahl(ordner, jahr, projekt, vollstaendig) {
 const spalten = ['Nr.', 'Datum', 'Art', 'Start', 'Ziel', 'Zweck', 'Besucht', 'km Beginn', 'km Ende', 'km', 'Hinweis'];
 const hinweis = f => [f.umweg && 'Umweg: ' + f.umweg, f.luecke && `${f.luecke} km davor nicht erfasst`,
   f.spaet && 'nachträglich erfasst am ' + zeit(f.erfasst), f.storniert && `STORNIERT am ${zeit(f.storniert.am)}: ${f.storniert.grund}`].filter(Boolean).join('; ');
-const werte = f => [f.nr, f.datum, f.art, f.start, f.ziel, f.zweck, f.kontakt, f.kmStart, f.kmEnde, f.km, hinweis(f)];
+const werte = f => [f.nr, f.datum, f.art, f.start, nach(f), f.zweck, f.kontakt, f.kmStart ?? '', f.kmEnde ?? '', f.km, hinweis(f)];
 
 function csv(ordner, jahr, projekt, vollstaendig) {
   // Führende =,+,-,@ würde Excel als Formel ausführen.
@@ -879,7 +901,7 @@ function abrechnung(ordner, { projekt, von, bis, satzCent }, projektName, absend
   const satz = Number(satzCent);
   if (!Number.isInteger(satz) || satz <= 0 || satz > 100) throw R.fehler('Bitte den Satz je km angeben, z. B. 0,30.');
   const fahrten = liste(ordner).fahrten.filter(f => f.projekt === projekt && f.art === 'betrieblich' && !f.storniert && iso(f.datum) >= iso(von) && iso(f.datum) <= iso(bis))
-    .sort((a, b) => iso(a.datum).localeCompare(iso(b.datum)) || a.kmStart - b.kmStart);
+    .sort((a, b) => iso(a.datum).localeCompare(iso(b.datum)));
   if (!fahrten.length) throw R.fehler('In diesem Zeitraum gibt es für das Projekt keine betrieblichen Fahrten im Fahrtenbuch.');
   const km = fahrten.reduce((s, f) => s + f.km, 0);
   const d = laden(ordner).fahrzeug;
@@ -897,9 +919,9 @@ function abrechnung(ordner, { projekt, von, bis, satzCent }, projektName, absend
   <p>Name: <b>${h(absender.name)}</b> · ${h(absender.strasse)}, ${h(absender.ort)}<br>
   Zeitraum: <b>${h(von)} – ${h(bis)}</b> · Privates Fahrzeug: ${h(d.modell)} ${h(d.kennzeichen)}</p>
   <table><thead><tr>${['Datum', 'Von', 'Nach', 'Zweck der Fahrt', 'Besuchte Person / Stelle', 'Nachweise', 'km', 'Betrag'].map(s => `<th>${s}</th>`).join('')}</tr></thead>
-  <tbody>${fahrten.map(f => `<tr><td>${h(f.datum)}</td><td>${h(f.start)}</td><td>${h(f.ziel)}${f.umweg ? '<br>Umweg: ' + h(f.umweg) : ''}</td><td>${h(f.zweck)}</td><td>${h(f.kontakt)}</td><td>${belege(f)}</td><td class="z">${f.km}</td><td class="z">${euro(f.km * satz)}</td></tr>`).join('')}
+  <tbody>${fahrten.map(f => `<tr><td>${h(f.datum)}</td><td>${h(f.start)}</td><td>${h(nach(f))}${f.umweg ? '<br>Umweg: ' + h(f.umweg) : ''}</td><td>${h(f.zweck)}</td><td>${h(f.kontakt)}</td><td>${belege(f)}</td><td class="z">${f.km}</td><td class="z">${euro(f.km * satz)}</td></tr>`).join('')}
   <tr><td colspan="6"><b>Summe (${euro(satz)} je km)</b></td><td class="z"><b>${km}</b></td><td class="z"><b>${euro(km * satz)}</b></td></tr></tbody></table>
-  <div class="fuss"><p>Abgerechnet wird die Wegstreckenentschädigung nach § 5 BRKG; je Dienstreise sind höchstens 130,00 € erstattungsfähig.<br>
+  <div class="fuss"><p>${satz === 20 ? 'Abgerechnet wird die Wegstreckenentschädigung nach § 5 BRKG; je Dienstreise sind höchstens 130,00 € erstattungsfähig.' : `Abgerechnet werden Fahrten mit dem privaten Fahrzeug mit ${euro(satz)} je km.`}<br>
   Bitte um Überweisung auf: ${h(absender.bank)}, IBAN ${h(absender.iban)}</p>
   <p>Ich versichere, dass die Angaben richtig und vollständig sind, dass ich für diese Fahrten bei keiner anderen Stelle
   einen Zuschuss beantragt habe oder beantragen werde und dass mir diese Kosten nicht anderweitig erstattet wurden
@@ -908,7 +930,7 @@ function abrechnung(ordner, { projekt, von, bis, satzCent }, projektName, absend
   return { html, fahrten };
 }
 
-module.exports = { abrechnung, ARTEN, laden, liste, neu, stornieren, fahrzeugSpeichern, csv, html };
+module.exports = { nach, abrechnung, ARTEN, laden, liste, neu, stornieren, fahrzeugSpeichern, csv, html };
 
   },
   "./doku": function (module, exports, require, __dirname, process, Buffer) {
@@ -1084,7 +1106,7 @@ function gesamtPdf(daten, angaben, projektName, absender, erzeugen) {
     const dateien = liste(daten, f.id).sort((a, b) => b.localeCompare(a)); // Route vor Anlass
     if (!dateien.length) continue;
     const bilder = dateien.filter(d => !/\.pdf$/i.test(d));
-    const titel = `Anlage zur Fahrt am ${f.datum}: ${f.start} – ${f.ziel} (${f.km} km) · ${f.zweck}`;
+    const titel = `Anlage zur Fahrt am ${f.datum}: ${f.start} – ${F.nach(f)} (${f.km} km) · ${f.zweck}`;
     const von = seiten.length;
     for (const [n, d] of (bilder.length ? bilder : [null]).entries()) {
       let bild = d && path.join(ordnerVon(daten, f.id), d);
@@ -1176,7 +1198,7 @@ function rechnen(ordner, belege, { jahr, telefonProzent = 20, homeofficeTage = 0
   }
   for (const f of F.liste(ordner).fahrten)
     if (f.art === 'betrieblich' && !f.storniert && jahrVon(f.datum) === jahr && nimmtProjekt(f.projekt))
-      buchen(72, f.betragCent, f.datum, `Fahrt ${f.start} – ${f.ziel}, ${f.km} km`);
+      buchen(72, f.betragCent, f.datum, `Fahrt ${f.start} – ${F.nach(f)}, ${f.km} km`);
   const tage = Math.min(HOMEOFFICE_MAX, Math.max(0, Math.floor(Number(homeofficeTage) || 0)));
   if (tage) buchen(67, tage * HOMEOFFICE_TAG, `31.12.${jahr}`, `${tage} Homeoffice-Tage`);
 

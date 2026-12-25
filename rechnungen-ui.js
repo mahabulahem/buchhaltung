@@ -167,7 +167,7 @@ function bearbeiten(d, r, ausgaben) {
     const frei = ausgaben.filter(a => a.auftraggeber === kunde().name && (!a.rechnung || (r.id && a.rechnung === 'Entwurf' && r.positionen.some(p => p.ausgabeId === a.id))) );
     ausgabenWahl.replaceChildren(...frei.map(a => knopf(`+ Ausgabe ${a.datum}: ${a.km ? a.km + ' km' : a.haendler} ${euro(a.betragCent)}`, async () => {
       if (zeilen.some(z => z.ausgabeId === a.id)) return;
-      zeile(a.km ? { datum: a.datum, leistung: `Fahrkosten ${a.start} – ${a.ziel}`, satzCent: kunde().kmCent || 30, anzahl: a.km, einheit: 'Km', ausgabeId: a.id }
+      zeile(a.km ? { datum: a.datum, leistung: `Fahrkosten ${a.start} – ${a.ziel}${a.zurueck ? ' und zurück' : ''}`, satzCent: kunde().kmCent || 30, anzahl: a.km, einheit: 'Km', ausgabeId: a.id }
         : { datum: a.datum, leistung: `Auslage: ${a.haendler || a.kategorie}`, satzCent: a.betragCent, anzahl: 1, einheit: 'Pausch.', ausgabeId: a.id });
     })));
   };

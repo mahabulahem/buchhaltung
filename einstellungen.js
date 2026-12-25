@@ -54,6 +54,8 @@ window.Einstellungen = (() => {
     'Art': 'النوع', 'freiberuflich': 'عمل حر', 'angestellt': 'موظف', 'ehrenamtlich': 'تطوعي', 'Grund der Korrektur': 'سبب التصحيح', 'Neue PDF (optional)': 'PDF جديد (اختياري)', 'Jahr': 'السنة',
     'Telefon/Internet beruflich (%)': 'الهاتف/الإنترنت للعمل (%)', 'Homeoffice-Tage': 'أيام العمل من البيت', 'Zeile ': 'السطر ', 'Bezeichnung': 'البيان', 'Monat': 'الشهر', 'Einnahmen': 'الإيرادات', 'Überschuss': 'الفائض',
     'Ziel': 'الوجهة', 'Zweck': 'الغرض', 'Besucht': 'الجهة المزارة', 'Kilometerstand danach': 'عدّاد الكيلومترات بعد الرحلة', 'Kilometerstand davor': 'عدّاد الكيلومترات قبل الرحلة', 'Fahrt': 'الرحلة', 'km': 'كم',
+    'Kilometer (einfache Strecke)': 'الكيلومترات (ذهاب فقط)', 'Hin und zurück': 'ذهاب وعودة', 'hin und zurück': 'ذهاب وعودة', 'Kilometer in Google Maps nachsehen': 'شوف الكيلومترات على Google Maps',
+    'Route als Bild (optional)': 'صورة المسار (اختياري)', 'Einladung / Flyer (optional)': 'الدعوة / الفلاير (اختياري)', 'Der Tachostand ist freiwillig. Steht er da, zählt er statt der Kilometer oben.': 'العدّاد اختياري. إذا كتبته، يُحسب هو بدل الكيلومترات فوق.',
     'Neue Fahrt': 'رحلة جديدة', 'Rückfahrt gleich mit eintragen (gleiche Strecke)': 'تسجيل رحلة العودة معها (نفس المسافة)', 'Abrechnung und Export': 'كشف الحساب والتصدير', 'Fahrzeug': 'السيارة', 'Kennzeichen': 'رقم اللوحة',
     'Von': 'من', 'Start': 'نقطة الانطلاق', 'Rückfahrt': 'العودة', 'Umweg': 'طريق أطول', 'Anlass': 'المناسبة', 'Route': 'المسار', 'Tage': 'أيام',
     // Übersicht und Texte
@@ -93,7 +95,7 @@ window.Einstellungen = (() => {
     [/^Nachweise \((\d+)\)$/, 'الإثباتات ($1)'], [/^korrigiert am (\d\d?\.\d\d?\.\d{4}): (.*)$/, 'صُحّحت في $1: $2'], [/^Storno zu (\d+)$/, 'إلغاء للفاتورة $1'], [/^storniert durch (\d+)$/, 'أُلغيت بالفاتورة $1'],
     [/^Fahrzeug: (.+)$/, 'السيارة: $1'], [/^Einnahmen (.+) − Ausgaben (.+)$/, 'الإيرادات $1 − المصاريف $2'], [/^(\d+) (überfällige Rechnung\(en\)|Rechnungsentwurf\/-entwürfe|neue Belege im Eingang|Ausgabe\(n\) ohne Beleg)$/, (m, n, was) => `${n} ${WB[was]}`],
     [/^Eingegangen (\d{4}): (.+) \(Grenze (.+)\)$/, 'الوارد $1: $2 (الحد $3)'], [/^Eingegangen (\d{4}): (.+) \(laufendes Jahr höchstens (.+)\)$/, 'الوارد $1: $2 (الحد الأقصى للسنة الجارية $3)'],
-    [/^Mehr Angaben \(Datum heute, Start (.+), Projekt\)$/, 'تفاصيل أكثر (التاريخ اليوم، الانطلاق $1، المشروع)'], [/^(\d+) LaNeMo-Fahrt\(en\) ohne vollständige Nachweise$/, '$1 رحلة LaNeMo بلا إثباتات كاملة'],
+    [/^Mehr Angaben \(Start (.+), Tacho\)$/, 'تفاصيل أكثر (الانطلاق $1، العدّاد)'], [/^(\d+) km hin und zurück = (.+)$/, '$1 كم ذهاب وعودة = $2'], [/^(\d+) LaNeMo-Fahrt\(en\) ohne vollständige Nachweise$/, '$1 رحلة LaNeMo بلا إثباتات كاملة'],
     [/^(\S+) bearbeiten$/, 'تعديل $1'], [/^(\d+): Versendet am \(leer = zurücksetzen\)$/, '$1: تاريخ الإرسال (فارغ = إلغاء)'], [/^(\d+): Bezahlt am \(leer = zurücksetzen\)$/, '$1: تاريخ الدفع (فارغ = إلغاء)'], [/^(\d+): Bezahlter Betrag in €$/, '$1: المبلغ المدفوع €'],
     [/^Stornorechnung zu (\d+) als Entwurf anlegen\?$/, 'إنشاء فاتورة إلغاء للفاتورة $1 كمسودة؟'], [/^Daten: (.+)$/, 'البيانات: $1'], [/^Stand (\d\d:\d\d)$/, 'آخر تحديث $1'],
   ];

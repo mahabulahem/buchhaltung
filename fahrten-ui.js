@@ -63,65 +63,77 @@ async function zeigeFahrten() {
     ? el('details', { className: 'klein' }, el('summary', { textContent: `Fahrzeug: ${[d.fahrzeug.name, d.fahrzeug.modell, d.fahrzeug.kennzeichen].filter(Boolean).join(' · ')}` }), fahrzeugForm)
     : el('div', { className: 'box' }, el('h2', { textContent: 'Einmalig: Ihr Fahrzeug' }), fahrzeugForm);
 
+  // Der schnelle Weg: Ziel antippen (oder eintippen), Kilometer der einfachen Strecke, speichern. Alles Seltene steht unter „Mehr Angaben“.
   const bekannt = strecken(d.fahrten);
   const liste = (id, werte) => el('datalist', { id }, ...[...new Set(werte.filter(Boolean))].map(v => el('option', { value: v })));
+  const isoTag = t => t.split('.').reverse().join('-');
+  const bildfeld = name => el('input', { type: 'file', accept: '.pdf,.png,.jpg,.jpeg,.heic', ariaLabel: name });
   const f = {
-    ziel: feld('Wohin?'), zweck: feld('Wozu?'), kontakt: feld('Bei wem? (Person / Firma)'),
-    kmEnde: feld('Tacho nach der Fahrt'),
-    datum: feld('TT.MM.JJJJ', heute()), start: feld('Von', d.heim), kmStart: feld('Tacho vor der Fahrt', stand ?? ''),
+    datum: el('input', { type: 'date', value: isoTag(heute()), max: isoTag(heute()), ariaLabel: 'Datum' }),
+    ziel: feld('Wohin?'), km: feld('z. B. 92'), zweck: feld('Wozu?'), kontakt: feld('Bei wem? (Person / Firma)'),
+    projekt: auswahl(re.projekte.map(p => [p.id, p.name]), projektFilter() || d.fahrten.reduce((a, x) => !a || x.nr > a.nr ? x : a, null)?.projekt || re.projekte[0].id, 'Projekt'),
+    start: feld('Von', d.heim), kmStart: feld('Tacho vor der Fahrt', stand ?? ''), kmEnde: feld('Tacho nach der Fahrt'),
     art: auswahl(d.arten.map(a => [a, a]), 'betrieblich', 'Art'),
-    projekt: auswahl(re.projekte.map(p => [p.id, p.name]), projektFilter() || bekannt[0]?.projekt || re.projekte[0].id, 'Projekt'),
     auftraggeber: auswahl([['', '—'], ...re.kunden.map(k => [k.name, k.name])], '', 'Auftraggeber'),
     umweg: feld('nur bei Umweg: warum'),
   };
   for (const [n, id] of [['ziel', 'l-ziel'], ['start', 'l-ziel'], ['zweck', 'l-zweck'], ['kontakt', 'l-kontakt']]) f[n].setAttribute('list', id);
-  const zurueck = el('input', { type: 'checkbox', ariaLabel: 'Rückfahrt' });
+  f.km.inputMode = 'decimal';
+  f.kmStart.inputMode = f.kmEnde.inputMode = 'numeric';
+  const zurueck = el('input', { type: 'checkbox', checked: true, ariaLabel: 'Hin und zurück' });
+  const route = bildfeld('Route'), anlass = bildfeld('Einladung / Flyer');
   const vorschau = el('p', { className: 'klein' });
-  let strecke = null;
+  const karte = el('a', { target: '_blank', rel: 'noopener', textContent: 'Kilometer in Google Maps nachsehen' });
   const rechnen = () => {
-    const km = Number(f.kmEnde.value) - Number(f.kmStart.value);
-    vorschau.textContent = km > 0 ? `${km} km${zurueck.checked ? ` + ${km} km zurück` : ''}`
-      + (f.art.value === 'betrieblich' ? ` = ${euro(km * (zurueck.checked ? 2 : 1) * d.kmCent)}` : '') + ' · bitte mit dem Tacho vergleichen' : '';
+    karte.href = 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: 1, origin: f.start.value, destination: f.ziel.value, travelmode: 'driving' });
+    karte.hidden = !f.ziel.value.trim();
+    const km = f.kmEnde.value.trim() ? Number(f.kmEnde.value) - Number(f.kmStart.value) : Math.round(Number(f.km.value.trim().replace(',', '.')) * (zurueck.checked ? 2 : 1));
+    vorschau.textContent = km > 0 ? `${km} km${f.kmEnde.value.trim() ? ' laut Tacho' : zurueck.checked ? ' hin und zurück' : ''}${f.art.value === 'betrieblich' ? ` = ${euro(km * d.kmCent)}` : ''}` : '';
   };
   const uebernehmen = x => {
     for (const n of ['start', 'ziel', 'zweck', 'kontakt', 'projekt', 'auftraggeber']) f[n].value = x[n] || '';
-    strecke = x.km;
-    if (f.kmStart.value) f.kmEnde.value = Number(f.kmStart.value) + x.km;
+    zurueck.checked = !!x.zurueck;
+    f.km.value = String(x.zurueck ? x.km / 2 : x.km).replace('.', ',');
+    f.kmEnde.value = '';
     rechnen();
   };
   // Bekanntes Ziel getippt → Rest ausfüllen.
   f.ziel.onchange = () => { const x = bekannt.find(b => b.ziel === f.ziel.value); if (x && !f.zweck.value) uebernehmen(x); };
-  f.kmStart.oninput = () => { if (strecke && f.kmStart.value) f.kmEnde.value = Number(f.kmStart.value) + strecke; rechnen(); };
-  f.kmEnde.oninput = () => { strecke = null; rechnen(); };
-  zurueck.onchange = f.art.onchange = rechnen;
 
   const speichern = knopf('Fahrt speichern', async () => {
     const w = Object.fromEntries(Object.entries(f).map(([n, e]) => [n, e.value]));
-    await api('/api/fahrt', w);
-    if (zurueck.checked) {
-      const km = Number(w.kmEnde) - Number(w.kmStart);
-      try { await api('/api/fahrt', { ...w, start: w.ziel, ziel: w.start, umweg: '', auftraggeber: w.auftraggeber, kmStart: Number(w.kmEnde), kmEnde: Number(w.kmEnde) + km }); }
-      catch (e) { await zeigeFahrten(); throw new Error('Hinfahrt gespeichert, Rückfahrt nicht: ' + e.message); }
-    }
+    const nachweise = [['route', route.files[0]], ['anlass', anlass.files[0]]].filter(([, datei]) => datei);
+    const { id } = await api('/api/fahrt', { ...w, datum: w.datum.split('-').reverse().join('.'), zurueck: zurueck.checked });
+    try { for (const [art, datei] of nachweise) await api('/api/nachweis', { id, art, ...(await dateiLesen(datei)) }); }
+    catch (e) { await zeigeFahrten(); throw new Error(`Die Fahrt ist gespeichert, aber ein Nachweis fehlt noch: ${e.message} Bitte in der Liste unter „Nachweise“ hinzufügen.`); }
     await zeigeFahrten();
-    if (w.art === 'betrieblich' && w.projekt === 'lanemo') {
-      const neue = (await api('/api/fahrten')).fahrten.filter(x => !x.storniert).sort((a, b) => b.nr - a.nr);
-      nachweiseDialog(neue[zurueck.checked ? 1 : 0]);
-    }
   });
 
-  const erfassen = el('div', { className: 'box' },
+  const formular = (...felder) => el('form', { onsubmit: e => e.preventDefault() }, ...felder);
+  const erfassen = el('div', { className: 'box', oninput: rechnen, onchange: rechnen },
     el('h2', { textContent: 'Neue Fahrt' }),
     bekannt.length ? el('div', { className: 'schnell' }, ...bekannt.slice(0, 6).map(x => knopf(`${x.ziel === d.heim ? 'zurück von ' + x.start : x.ziel} · ${x.km} km`, async () => uebernehmen(x)))) : null,
-    el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Ziel', f.ziel), beschriftet('Zweck', f.zweck), beschriftet('Besucht', f.kontakt), beschriftet('Kilometerstand danach', f.kmEnde)),
-    el('p', {}, zurueck, ' Rückfahrt gleich mit eintragen (gleiche Strecke)'),
-    el('details', {}, el('summary', { textContent: `Mehr Angaben (Datum heute, Start ${d.heim}, Projekt)` }),
-      el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Datum', f.datum), beschriftet('Start', f.start), beschriftet('Kilometerstand davor', f.kmStart),
-        beschriftet('Art', f.art), beschriftet('Projekt', f.projekt), beschriftet('Auftraggeber (zum Weiterberechnen)', f.auftraggeber), beschriftet('Umweg', f.umweg))),
+    formular(beschriftet('Datum', f.datum), beschriftet('Ziel', f.ziel), beschriftet('Kilometer (einfache Strecke)', f.km)),
+    el('p', {}, el('label', { style: 'display:inline-flex;flex-direction:row;align-items:center;gap:8px;width:auto' }, zurueck, el('span', { textContent: 'Hin und zurück' }))),
+    el('p', {}, karte),
+    formular(beschriftet('Zweck', f.zweck), beschriftet('Besucht', f.kontakt), beschriftet('Projekt', f.projekt)),
+    formular(beschriftet('Route als Bild (optional)', route), beschriftet('Einladung / Flyer (optional)', anlass)),
+    el('details', {}, el('summary', { textContent: `Mehr Angaben (Start ${d.heim}, Tacho)` }),
+      formular(beschriftet('Start', f.start), beschriftet('Kilometerstand davor', f.kmStart), beschriftet('Kilometerstand danach', f.kmEnde),
+        beschriftet('Art', f.art), beschriftet('Auftraggeber (zum Weiterberechnen)', f.auftraggeber), beschriftet('Umweg', f.umweg)),
+      el('p', { className: 'klein', textContent: 'Der Tachostand ist freiwillig. Steht er da, zählt er statt der Kilometer oben.' })),
     vorschau, speichern,
     liste('l-ziel', [d.heim, ...d.fahrten.map(x => x.ziel)]), liste('l-zweck', d.fahrten.map(x => x.zweck)), liste('l-kontakt', d.fahrten.map(x => x.kontakt)));
-  // Ohne bisherigen Stand muss er einmal eingegeben werden.
-  if (stand === null) erfassen.querySelector('details').open = true;
+  // Bildschirmfoto mit Cmd + V: zuerst die Route, dann die Einladung.
+  erfassen.onpaste = e => {
+    const bild = [...e.clipboardData.files].find(x => x.type.startsWith('image/'));
+    if (!bild) return;
+    e.preventDefault();
+    const ablage = new DataTransfer();
+    ablage.items.add(bild);
+    (route.files.length ? anlass : route).files = ablage.files;
+  };
+  rechnen();
 
   // Erstattung durch den Arbeitgeber/Träger (z. B. LaNeMo)
   const aProjekt = auswahl(re.projekte.map(p => [p.id, p.name]), projektFilter() || 'lanemo', 'Projekt');
@@ -153,8 +165,8 @@ async function zeigeFahrten() {
     el('table', {}, el('tr', {}, ...['Datum', 'Fahrt', 'km', ''].map(t => el('th', { textContent: t }))),
       ...sichtbar.map(x => el('tr', { style: x.storniert ? 'opacity:.5' : '' },
         el('td', { textContent: x.datum }),
-        el('td', {}, x.art === 'privat' ? 'privat' : `${x.start} → ${x.ziel}`,
-          el('div', { className: 'klein', textContent: [`Nr. ${x.nr}`, projektName(x.projekt), x.zweck, x.kontakt, `Tacho ${x.kmStart}–${x.kmEnde}`].filter(Boolean).join(' · ') }),
+        el('td', {}, x.art === 'privat' ? 'privat' : `${x.start} ${x.zurueck ? '⇄' : '→'} ${x.ziel}`,
+          el('div', { className: 'klein', textContent: [`Nr. ${x.nr}`, projektName(x.projekt), x.zweck, x.kontakt, x.zurueck && 'hin und zurück', x.kmEnde ? `Tacho ${x.kmStart}–${x.kmEnde}` : ''].filter(Boolean).join(' · ') }),
           x.luecke ? el('div', { className: 'warn' }, `${x.luecke} km davor fehlen `, privat(x)) : null,
           x.spaet ? el('div', { className: 'klein', textContent: 'nachträglich erfasst' }) : null,
           x.storniert ? el('div', { className: 'warn', textContent: 'storniert: ' + x.storniert.grund }) : null),

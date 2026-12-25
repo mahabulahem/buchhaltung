@@ -273,7 +273,7 @@ details[open] > summary ~ * { animation: rein 220ms var(--ease-out) both; }
   .kennzahlen > div { padding: 14px 16px; } .kennzahlen strong { font-size: 21px; }
   .box, .karte { padding: 18px; }
   input, select, textarea { font-size: 16px; }
-  main button, dialog button { min-height: 44px; }
+  main button, dialog button { min-height: 44px; white-space: normal; }
   .mini { min-height: 36px; }
   dialog.box { width: calc(100vw - 24px) !important; max-height: calc(100dvh - 40px); }
 
