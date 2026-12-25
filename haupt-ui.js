@@ -172,6 +172,7 @@ function statusZelle(e) {
       await zeigeRechnungen();
     }),
     knopf('Mailtext', async () => mailtext(e)),
+    e.versendet && !e.bezahlt && !e.storniertDurch && !e.stornoVon ? knopf('Erinnerung', async () => mailtext(e, 'erinnerung')) : null,
     e.stornoVon || e.storniertDurch ? null : knopf('Korrigieren', async () => korrektur(e)),
     e.korrekturen?.length ? el('div', { className: 'klein', textContent: `korrigiert am ${new Date(e.korrekturen.at(-1).am).toLocaleDateString('de-DE')}: ${e.korrekturen.at(-1).grund}` }) : null);
 }
@@ -201,15 +202,32 @@ function korrektur(e) {
   box.showModal();
 }
 
-// Nur ein Entwurf zum Kopieren. Das Programm versendet nichts.
-function mailtext(e) {
-  const art = e.stornoVon ? 'Stornorechnung' : 'Rechnung';
-  const betreff = `${art} Nr. ${e.nummer}`;
-  const text = `Guten Tag,\n\nim Anhang erhalten Sie die ${art} Nr. ${e.nummer} vom ${e.datum} über ${euro(e.betragCent)}.\n\nMit freundlichen Grüßen\n${Web.absenderName()}`;
-  const feldText = el('textarea', { rows: 8, value: text, ariaLabel: 'Mailtext' });
-  const box = el('dialog', { className: 'box', style: 'width:min(560px,90vw)' }, el('b', { textContent: 'Betreff: ' + betreff }), feldText,
-    el('p', {}, el('a', { textContent: 'In Mail-Programm öffnen', href: `mailto:?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}` }), ' (PDF selbst anhängen) '),
-    el('button', { textContent: 'Schließen', onclick: () => box.remove() }));
+// Nur ein Entwurf zum Kopieren. Das Programm versendet nichts: Es öffnet höchstens eine Mail, die noch dasteht.
+async function mailtext(e, art = 'rechnung') {
+  const gruss = `Mit freundlichen Grüßen\n${Web.absenderName()}`;
+  let k = null;
+  try { k = (await api('/api/rechnungen')).kunden.find(x => x.name === e.auftraggeber) || null; } catch { /* ohne Kundendaten: allgemeine Anrede */ }
+  const anrede = k?.ansprechperson ? `Guten Tag ${k.ansprechperson},` : 'Sehr geehrte Damen und Herren,';
+  const storno = !!e.stornoVon;
+  const nr = `Nr. ${e.nummer} vom ${e.datum} über ${euro(e.betragCent)}`;
+  const betreff = art === 'erinnerung' ? `Kurze Nachfrage zu Rechnung Nr. ${e.nummer}`
+    : `${storno ? 'Stornorechnung' : 'Rechnung'} Nr. ${e.nummer}`;
+  const text = art === 'erinnerung'
+    ? `${anrede}\n\nich hoffe, bei Ihnen läuft alles gut.\n\nmeine Rechnung ${nr} ist nach meinen Unterlagen noch offen. Vermutlich ist sie im Tagesgeschäft einfach untergegangen.\n\nSollte die Zahlung bereits veranlasst sein, betrachten Sie diese Nachricht bitte als gegenstandslos. Und falls etwas fehlt oder unklar ist, sagen Sie mir gern kurz Bescheid – ich kümmere mich umgehend darum.\n\nVielen Dank für die gute Zusammenarbeit.\n\n${gruss}`
+    : storno
+      ? `${anrede}\n\nanbei erhalten Sie die Stornorechnung ${nr} zur Rechnung Nr. ${e.stornoVon}.\n\nBitte entschuldigen Sie die Unannehmlichkeit. Für Rückfragen stehe ich Ihnen gern zur Verfügung.\n\n${gruss}`
+      : `${anrede}\n\nanbei erhalten Sie meine Rechnung ${nr}.\n\nIch bitte Sie, den Betrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer auf das in der Rechnung genannte Konto zu überweisen.\n\nFür Rückfragen stehe ich Ihnen gern zur Verfügung.\n\n${gruss}`;
+  const feldText = el('textarea', { rows: 12, value: text, ariaLabel: 'Mailtext' });
+  const adresse = () => `mailto:${encodeURIComponent(k?.email || '')}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(feldText.value)}`;
+  const kopieren = el('button', { type: 'button', textContent: 'Text kopieren' });
+  kopieren.onclick = async () => { try { await navigator.clipboard.writeText(feldText.value); kopieren.textContent = 'Kopiert'; } catch { feldText.select(); } };
+  const oeffnen = el('a', { textContent: 'In Mail-Programm öffnen', href: adresse() });
+  feldText.oninput = () => { oeffnen.href = adresse(); };
+  const box = el('dialog', { className: 'box', style: 'width:min(640px,92vw)' },
+    el('b', { textContent: 'Betreff: ' + betreff }), feldText,
+    el('p', { className: 'klein', textContent: k?.email ? `Empfänger: ${k.email}` : 'Für diesen Auftraggeber ist keine E-Mail-Adresse hinterlegt.' }),
+    el('p', {}, oeffnen, art === 'erinnerung' ? '' : ' (PDF selbst anhängen) '),
+    el('p', {}, kopieren, ' ', el('button', { type: 'button', textContent: 'Schließen', onclick: () => box.remove() })));
   document.body.append(box);
   box.showModal();
 }
