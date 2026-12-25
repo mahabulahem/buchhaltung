@@ -362,6 +362,7 @@ function entwurfSpeichern(ordner, e) {
   const r = e.id ? finden(db, e.id) : { id: 'r' + Date.now(), status: 'entwurf', nummer: null };
   if (r.status !== 'entwurf') throw R.fehler('Eine abgeschlossene Rechnung kann nicht mehr geändert werden.');
   for (const f of ['kunde', 'datum', 'von', 'bis', 'anrede', 'einleitung', 'layout', 'farbe', 'zusatz', 'sdMonat']) r[f] = text(e[f]);
+  r.unterschrift = e.unterschrift === true;   // mit Unterschrift und Sternnetz; Standard: nur der Name
   r.positionen = positionen(e.positionen);
   if (!e.id) db.rechnungen.push(r);
   R.speichern(ordner, db, 'rechnungen.json');
@@ -1172,6 +1173,39 @@ function mitTitel(text) {
   return `${erster ? `<b>${h(teile.slice(0, erster).join(' '))}</b>` : ''}<ul>${punkte.map(p => `<li>${h(p)}</li>`).join('')}</ul>`;
 }
 
+// Die Bilder (Name, Name mit Unterschrift) liegen privat im OneDrive-Datenordner (Unterschrift/), nie im öffentlichen Web-Code.
+// server.js ruft bilderOrdner(DATEN) auf. Fehlt ein Bild, steht der Name als Text da (wie bisher).
+let BILDER = null;
+const bilderOrdner = o => { BILDER = o; };
+const BILD = n => {
+  try {
+    const fs = require('fs'), path = require('path');
+    if (!BILDER) return null;
+    return 'data:image/png;base64,' + fs.readFileSync(path.join(BILDER, 'Unterschrift', n + '.png')).toString('base64');
+  } catch { return null; }
+};
+function unterschriftBlock(r, nr, a) {
+  const bild = BILD(r.unterschrift ? 'name_und_unterschrift' : 'name_allein');
+  if (!bild) return `<p><br>${h(a.name)}</p>`;
+  return `<div class="unter">${r.unterschrift ? unterschriftGrund(nr, r.datum) : ''}<img alt="" src="${bild}"></div>`;
+}
+
+// Feines Sternnetz hinter der Unterschrift: nur einfache Linien mit eigener Deckkraft (wie der Seitenhintergrund), dazu eine winzige Zeile mit Rechnungsnummer und Datum.
+function unterschriftGrund(nr, datum) {
+  const W = 66, H = 46, cx = W / 2, cy = H / 2, Z = 8.5, R = 3.6, q = R * .7071, teile = [];
+  const stern = (x, y) => `M${(x - q).toFixed(2)} ${(y - q).toFixed(2)} h${(2 * q).toFixed(2)} v${(2 * q).toFixed(2)} h-${(2 * q).toFixed(2)} z M${x.toFixed(2)} ${(y - R).toFixed(2)} L${(x + R).toFixed(2)} ${y.toFixed(2)} L${x.toFixed(2)} ${(y + R).toFixed(2)} L${(x - R).toFixed(2)} ${y.toFixed(2)} z`;
+  for (let j = 0; j * Z / 2 < H + Z; j++) for (let i = 0; i * Z < W + Z; i++) {
+    const x = i * Z + (j % 2 ? Z / 2 : 0) - Z / 2, y = j * Z / 2 - Z / 4;
+    const d = Math.hypot((x - cx) / (W / 2), (y - cy) / (H / 2));
+    if (d >= .98 || x < 0 || y < 0 || x > W || y > H) continue;
+    const o = .62 * Math.pow(1 - d, .9);
+    if (o > .015) teile.push(`<path stroke-opacity="${o.toFixed(3)}" d="${stern(x, y)}"/>`);
+  }
+  const mikro = h(`${nr} · ${datum} · `).repeat(4), zeilen_ = [];
+  for (let y = 9; y < H - 4; y += 7.7) zeilen_.push(`<text x="9" y="${y.toFixed(1)}" font-size="1.05" font-family="Rubik, Helvetica, Arial, sans-serif" fill="#8b7f58" fill-opacity=".38" stroke="none" letter-spacing=".12" xml:space="preserve">${mikro}</text>`);
+  return `<svg class="grund" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" fill="none" stroke="#b9a779" stroke-width=".24">${teile.join('')}${zeilen_.join('')}</svg>`;
+}
+
 function html(r, k, a) {
   const art_ = r.layout || k.layout, tabelle = art_ === 'tabelle', frei = art_ === 'frei';
   const f = FARBEN[r.farbe || k.farbe] || FARBEN.gold;
@@ -1193,8 +1227,8 @@ function html(r, k, a) {
     <div><b>Kontakt</b>${h(k.absenderEmail)}<br>Mobil: ${h(a.mobil)}</div>
     <div><b>Bankverbindung</b>${h(a.bank)}<br>Kontoinhaber: ${h(a.name)}<br>IBAN: ${h(a.iban)}<br>BIC: ${h(a.bic)}</div>`;
 
-  const spalten = [['Pos'], ['Datum'], [tabelle ? 'Unterrichtsfach' : 'Leistung'], jc ? ['JC-Kd.-Nr.'] : null,
-    [tabelle ? 'Honorarsatz' : 'Preis pro<br>Einheit', 'mitte'], [tabelle ? 'Anzahl' : 'Anz.', 'mitte'], ['Einheit', 'mitte'], ['Gesamt', 'z']].filter(Boolean);
+  const spalten = [['Pos'], ['Datum'], ['Leistung'], jc ? ['JC-Kd.-Nr.'] : null,
+    ['Preis pro Einheit', 'mitte'], ['Anzahl', 'mitte'], ['Einheit', 'mitte'], ['Gesamt', 'z']].filter(Boolean);
   const positionen = r.positionen.map((p, i) => `<tr><td class="m">${i + 1}</td><td class="m">${h(p.datum)}</td><td class="fach">${frei ? mitTitel(p.leistung) : zeilen(p.leistung)}</td>
     ${jc ? `<td class="m">${h(p.jc || '-')}</td>` : ''}<td class="mitte">${euro(p.satzCent)}</td><td class="mitte">${zahl(p.anzahl)}</td><td class="mitte">${h(p.einheit)}</td><td class="z"><b>${euro(zeileCent(p))}</b></td></tr>`).join('');
   const summe = euro(summeCent(r));
@@ -1202,7 +1236,7 @@ function html(r, k, a) {
   return `<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>${art} ${h(nr)}</title><style>
   ${schriften()}
   @page { size: A4; margin: 0; }
-  .platz { height: 36mm; }
+  .platz { height: 34mm; }   /* Fußzeile (ca. 24 mm samt Rand) plus 10 mm Sicherheitsabstand zur Goldlinie; die Fußzeile selbst bleibt unverändert */
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font: 9.2pt/1.562 Rubik, Helvetica, Arial, sans-serif; color: ${f.tinte}; margin: 0; font-variant-numeric: tabular-nums; }
   .seite { width: 100%; border-collapse: collapse; } .seite > thead > tr > td, .seite > tfoot > tr > td { padding: 0; } .seite > tbody > tr > td { padding: 0 16mm; }
@@ -1215,6 +1249,8 @@ function html(r, k, a) {
   footer .rolle { display: block; font-weight: 400; color: ${f.tiefe}; }
   footer > div:nth-child(2) { text-align: center; }
   footer > div:nth-child(3) { justify-self: end; text-align: right; }
+  /* Ab Seite 2: 15 mm Abstand unter dem Kopf (5 mm Kopfrand + 10 mm). Auf Seite 1 zieht der negative Rand den Inhalt zurück an die alte Stelle. */
+  .kopfluft { height: 10mm; } .adresse { margin-top: -10mm; }
   .adresse { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; line-height: 1.28; color: ${f.tiefe}; }
   .an { font-size: 10pt; font-weight: 600; color: ${f.tiefe}; letter-spacing: .04em; margin-bottom: 1.5mm; }
   /* Die erste Zeile rechts (Rechnung Nr.) steht genau auf der Höhe des Auftraggeber-Namens links:
@@ -1224,31 +1260,33 @@ function html(r, k, a) {
   h1 { font: 600 25pt/1 Rubik, Helvetica, Arial, sans-serif; letter-spacing: -.02em; color: ${f.fuell}; margin: 10mm 0 2.5mm; }
   p { margin: 0 0 2.5mm; }
   .pos { width: 100%; border-collapse: collapse; margin-top: 4mm; }
-  .pos th { font-size: 7.5pt; font-weight: 600; text-align: left; vertical-align: bottom; padding: 2.2mm 2mm; background: ${f.hauch}; color: ${f.tiefe}; border-bottom: 1.5px solid ${f.tiefe}; }
-  .pos td { padding: 2.5mm 2mm; border-bottom: 1px solid ${f.linie}; vertical-align: top; }
+  .pos th { font-size: 8pt; white-space: nowrap; font-weight: 600; text-align: left; vertical-align: bottom; padding: 2.2mm 1.3mm; background: ${f.hauch}; color: ${f.tiefe}; border-bottom: 1.5px solid ${f.tiefe}; }
+  .pos td { padding: 3.75mm 1.3mm; border-bottom: 1px solid ${f.linie}; vertical-align: top; }
   .pos tbody tr:last-child td { border-bottom: 1.5px solid ${f.tiefe}; }
   .pos td b { font-weight: 600; } .pos ul { margin: 1mm 0 0; padding-left: 4mm; } .pos li::marker { color: ${f.akzent}; }
-  .pos tr, .pos td, .ende { break-inside: avoid; page-break-inside: avoid; }
+  .pos tr, .pos td, .summen, .hinweis, .abschluss { break-inside: avoid; page-break-inside: avoid; }
   .m { white-space: nowrap; } .pos .z, .summen .z { text-align: right; white-space: nowrap; }
   .pos .mitte { text-align: center; white-space: nowrap; }
-  /* Zeilennummern und Gesamt-Spalte in Weinrot; Zwischensumme und Umsatzsteuer ebenso, in Halbfett */
-  .pos td:first-child, .pos td.z { color: #4a151e; }
-  .summen tr:not(.end) td, .summen tr:not(.end) td:first-child { color: #4a151e; font-weight: 600; }
-  .pos.tab { font-size: 8.4pt; } .pos.tab th { padding: 2.2mm 1.3mm; } .pos.tab td { padding: 0.8mm 1.3mm; } .pos.tab .fach { white-space: nowrap; }
-  .summen { margin: 2.5mm 0 6mm auto; border-collapse: collapse; width: 82mm; }
+  /* Zeilennummern und Gesamt-Spalte in Dunkelgrün (Textfarbe der Farbwelt), fett; Zwischensumme und Umsatzsteuer ebenso */
+  .pos td:first-child, .pos td.z { color: ${f.tiefe}; font-weight: 700; } .pos td.z b { font-weight: 700; }
+  .summen tr:not(.end) td, .summen tr:not(.end) td:first-child { color: ${f.tiefe}; font-weight: 700; }
+  .pos.tab { font-size: 8.4pt; } .pos.tab th { padding: 2.2mm 0.8mm; } .pos.tab td { padding: 1.4mm 0.8mm; } .pos.tab .fach { white-space: normal; }   /* Tabelle bleibt in der Seitenbreite: sonst verkleinert Chrome die ganze Seite */
+  .summen { margin: 2.5mm 0 0 auto; border-collapse: collapse; width: 82mm; }
   .summen td { padding: 1.5mm 0; border-bottom: 1px solid ${f.linie}; } .summen td:first-child { color: ${f.leise}; }
   .summen .end td { border: 0; padding: 0; }
   .summen .end div { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2mm; padding: 3mm 4mm 3.4mm; background: ${f.fuell}; box-shadow: inset 0 -2.5px 0 ${f.akzent}; color: #fff; font: 600 12.5pt Rubik, Helvetica, Arial, sans-serif; }
   .summen .end span { font: 500 9pt Rubik, Helvetica, Arial, sans-serif; color: #fff; }
-  .hinweis { font-size: 8.5pt; color: ${f.tiefe}; margin-bottom: 4mm; } .hinweis b { color: ${f.tiefe}; font-weight: 600; }
-  .gruss { margin-top: 4mm; }
+  .hinweis { font-size: 8.5pt; color: ${f.tiefe}; margin: 0 0 4mm; } .summen + .hinweis { margin-top: 6mm; } .hinweis b { color: ${f.tiefe}; font-weight: 600; }
+  .gruss { margin: 4mm 0 1mm; font-size: 8.5pt; color: ${f.tiefe}; }
+  .unter { margin-top: 3mm; position: relative; width: 50mm; } .unter img { display: block; width: 50mm; height: auto; position: relative; }
+  .unter .grund { position: absolute; left: -8mm; top: -6mm; width: 66mm; height: 46mm; }
   .wm { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; } .wm svg { width: 100%; height: 100%; display: block; }
   .wasser { position: fixed; top: 40%; left: 10%; font-size: 80pt; color: #d0000018; transform: rotate(-30deg); }
   </style>
   ${r.nummer ? '' : '<div class="wasser">ENTWURF</div>'}
   ${hintergrund((r.farbe || k.farbe) === 'tiefsee' ? f.akzent : '#b9a779')}
   <footer>${fuss}</footer>
-  <table class="seite"><thead><tr><td>${kopf}</td></tr></thead><tfoot><tr><td><div class="platz"></div></td></tr></tfoot><tbody><tr><td>
+  <table class="seite"><thead><tr><td>${kopf}<div class="kopfluft"></div></td></tr></thead><tfoot><tr><td><div class="platz"></div></td></tr></tfoot><tbody><tr><td>
   <div class="adresse"><div><div class="an">An</div>${zeilen(k.anschrift)}${ansprech ? '<br>' + h(ansprech) : ''}</div><table class="meta">${meta}</table></div><h1>${art}</h1>
   ${r.anrede ? `<p>${h(r.anrede)}</p>` : ''}${r.einleitung ? `<p>${zeilen(r.einleitung)}</p>` : ''}
   <table class="pos${tabelle ? ' tab' : ''}"><thead><tr>${spalten.map(([s, klasse]) => `<th${klasse ? ` class="${klasse}"` : ''}>${s}</th>`).join('')}</tr></thead><tbody>${positionen}</tbody></table>
@@ -1256,8 +1294,41 @@ function html(r, k, a) {
   <table class="summen"><tr><td>Zwischensumme</td><td class="z">${summe}</td></tr><tr><td>Umsatzsteuer (§ 19 UStG)</td><td class="z">0,00 €</td></tr>
   <tr class="end"><td colspan="2"><div><span>${r.angebot ? 'Voraussichtlicher Betrag' : 'Rechnungsbetrag'}</span>${summe}</div></td></tr></table>
   <p class="hinweis"><b>Hinweis:</b> ${HINWEIS}</p>${r.angebot ? `<p class="hinweis">${UNVERBINDLICH}</p>` : r.stornoVon ? '' : `<p class="hinweis"><b>Zahlungsbedingungen:</b> ${ZAHLUNG}</p>`}
-  ${tabelle ? '' : `<p class="gruss">Mit freundlichen Grüßen</p><p><br>${h(a.name)}</p>`}
-  </div></td></tr></tbody></table></html>`;
+  <div class="abschluss"><p class="gruss">Mit freundlichen Grüßen</p>${unterschriftBlock(r, nr, a)}</div>
+  </div></td></tr></tbody></table><script>
+/* Füllt die Seite: Reicht die Tabelle über eine Seite hinaus (oder rutschen die Summen auf die nächste Seite), wird der Zeilenabstand der Zeilen dieser Seite gleichmäßig vergrößert, bis die letzte Zeile 10 mm über der Fußzeile endet. */
+(function () {
+  var MM = 96 / 25.4, CUSH = 0.6 * MM, fertig = false;
+  function fit() {
+    var tab = document.querySelector('table.pos'); if (!tab) return;
+    var rows = [].slice.call(tab.tBodies[0].rows); if (!rows.length) return;
+    rows.forEach(function (r) { [].forEach.call(r.cells, function (c) { c.style.paddingTop = ''; c.style.paddingBottom = ''; }); });
+    var Y = function (e) { return e.getBoundingClientRect().top + window.pageYOffset; };
+    var platz = document.querySelector('.platz').offsetHeight;
+    var L = 297 * MM - platz - CUSH;
+    var kopf = document.querySelector('.seite > thead').offsetHeight + (tab.tHead ? tab.tHead.offsetHeight : 0);
+    var tops = rows.map(Y), ende = Y(rows[rows.length - 1]) + rows[rows.length - 1].getBoundingClientRect().height;
+    var h = rows.map(function (r, i) { return (i + 1 < rows.length ? tops[i + 1] : ende) - tops[i]; });
+    var seiten = [], von = 0, y = tops[0];
+    for (var i = 0; i < rows.length; i++) {
+      if (y + h[i] > L && i > von) { seiten.push({ von: von, bis: i, rest: L - y }); von = i; y = kopf; }
+      y += h[i];
+    }
+    var summen = document.querySelector('.summen'), brauch = summen ? summen.getBoundingClientRect().height + 2.5 * MM : 0;
+    var letzte = { von: von, bis: rows.length, rest: L - y };
+    if (letzte.rest < brauch) seiten.push(letzte);
+    seiten.forEach(function (s) {
+      var n = s.bis - s.von, d = s.rest / (2 * n); if (d <= 0) return;
+      for (var i = s.von; i < s.bis; i++) [].forEach.call(rows[i].cells, function (c) {
+        var cs = getComputedStyle(c);
+        c.style.paddingTop = (parseFloat(cs.paddingTop) + d) + 'px'; c.style.paddingBottom = (parseFloat(cs.paddingBottom) + d) + 'px';
+      });
+    });
+  }
+  function los() { if (fertig) return; fertig = true; fit(); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(los); window.addEventListener('load', function () { setTimeout(los, 0); });
+})();
+</script></html>`;
 }
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -1277,7 +1348,7 @@ function pdf(inhalt) {
   return ziel;
 }
 
-module.exports = { html, pdf };
+module.exports = { html, pdf, bilderOrdner };
 
   },
   };

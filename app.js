@@ -135,9 +135,24 @@
       const e = ziel.get(norm(DATEN + '/' + name));
       if (e && !e.ordner) e.text = await OneDrive.text(`${ONEDRIVE[DATEN]}/${name}`, e.link);
     }));
+    // Name und Unterschrift liegen als Bilder privat im Datenordner (nie im öffentlichen Web-Code).
+    // Sie werden als base64 abgelegt: Die Vorlage ruft darauf .toString('base64') auf und setzt sie genauso ein wie am Mac.
+    await nacheinander(['name_allein', 'name_und_unterschrift'].map(n => async () => {
+      const e = ziel.get(norm(DATEN + '/Unterschrift/' + n + '.png'));
+      if (!e || e.ordner || !e.link) return;
+      try {
+        const res = await fetch(e.link, { cache: 'no-store' });
+        if (!res.ok) return;
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        let roh = '';
+        for (let i = 0; i < bytes.length; i += 32768) roh += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+        e.text = btoa(roh);
+      } catch { /* ohne Bild steht der Name als Text da, wie bisher */ }
+    }));
     // Fehlt nummern.json, prüft das Programm die Sicherungen (OneDrive vielleicht noch nicht vollständig).
     if (!ziel.has(DATEN + '/nummern.json') && ziel.has(DATEN + '/Backups')) await ordnerLaden(ziel, DATEN + '/Backups', ONEDRIVE[DATEN] + '/Backups');
     eintraege = ziel;
+    try { L('vorlage').bilderOrdner(DATEN); } catch { /* Vorlage noch nicht geladen: beim nächsten Aufruf */ }
   }
 
   // ---------- Ändern ----------

@@ -106,6 +106,7 @@ function bearbeiten(d, r, ausgaben) {
   const layout = auswahl([['', 'wie beim Auftraggeber'], ['tabelle', 'Kurstabelle'], ['frei', 'Freier Auftrag'], ['brief', 'Regelmäßiger Auftrag']], r.layout || '', 'Vorlage');
   const farbe = auswahl([['', 'wie beim Auftraggeber'], ['gold', 'Dunkelgrün und Gold'], ['tiefsee', 'Dunkelblau und Türkis']], r.farbe || '', 'Farben');
   const zusatz = el('textarea', { rows: 2, value: r.zusatz || '', placeholder: 'Uhrzeit: 16:00 – 18:00 Uhr' });
+  const unterschrift = el('input', { type: 'checkbox', checked: r.unterschrift === true, ariaLabel: 'Mit Unterschrift' });
   const anrede = feld('z. B. Sehr geehrte Frau …,', r.anrede);
   const einleitung = el('textarea', { rows: 2, value: r.einleitung || '' });
   const koerper = el('tbody');
@@ -131,7 +132,7 @@ function bearbeiten(d, r, ausgaben) {
     zeilen.push(z); koerper.append(tr); rechnen();
   };
   const werte = () => ({
-    id: r.id, sdMonat: r.sdMonat || '', layout: layout.value, farbe: farbe.value, zusatz: zusatz.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
+    id: r.id, sdMonat: r.sdMonat || '', layout: layout.value, farbe: farbe.value, unterschrift: unterschrift.checked, zusatz: zusatz.value, kunde: kundeWahl.value, datum: datum.value, von: von.value, bis: bis.value || von.value, anrede: anrede.value, einleitung: einleitung.value,
     positionen: zeilen.map(z => ({ datum: z.datum.value, leistung: z.leistung.value, jc: z.jc.value, satzCent: centAus(z.satz.value),
       anzahl: (centAus(z.anzahl.value) || 0) / 100, einheit: z.einheit.value, ausgabeId: z.ausgabeId })),
   });
@@ -154,7 +155,7 @@ function bearbeiten(d, r, ausgaben) {
   inhalt.replaceChildren(
     el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Auftraggeber', kundeWahl), beschriftet('Rechnungsdatum', datum),
       ...(kv ? [beschriftet('Gültig bis (optional)', gueltig)] : [beschriftet('Leistung von', von), beschriftet('bis (leer = ein Tag)', bis)])),
-    beschriftet('Vorlage', layout), beschriftet('Farben', farbe), beschriftet('Weitere Angaben neben der Nummer (optional, eine je Zeile)', zusatz), beschriftet('Anrede (optional)', anrede), beschriftet('Einleitung (optional)', einleitung),
+    beschriftet('Vorlage', layout), beschriftet('Farben', farbe), beschriftet('Weitere Angaben neben der Nummer (optional, eine je Zeile)', zusatz), beschriftet('Mit Unterschrift (sonst nur der Name)', unterschrift), beschriftet('Anrede (optional)', anrede), beschriftet('Einleitung (optional)', einleitung),
     el('table', {}, el('thead', {}, el('tr', {}, ...['Datum', 'Leistung', 'JC-Kd.-Nr.', 'Satz €', 'Anzahl', 'Einheit', ''].map(t => el('th', { textContent: t })))), koerper),
     el('form', { onsubmit: e => e.preventDefault() },
       knopf('+ Zeile', async () => zeile({ datum: letzteDatum() })),
