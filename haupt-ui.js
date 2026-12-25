@@ -205,18 +205,32 @@ function korrektur(e) {
 // Nur ein Entwurf zum Kopieren. Das Programm versendet nichts: Es öffnet höchstens eine Mail, die noch dasteht.
 async function mailtext(e, art = 'rechnung', setzen = null) {
   const gruss = `Mit freundlichen Grüßen\n${Web.absenderName()}`;
-  let k = null;
-  try { k = (await api('/api/rechnungen')).kunden.find(x => x.name === e.auftraggeber) || null; } catch { /* ohne Kundendaten: allgemeine Anrede */ }
+  let k = null, r = null;
+  try {
+    const d = await api('/api/rechnungen');
+    k = d.kunden.find(x => x.name === e.auftraggeber) || null;
+    r = (d.rechnungen || []).find(x => x.nummer === e.nummer) || null;
+  } catch { /* ohne diese Angaben: allgemeine Anrede und Mail ohne Anlass */ }
   const anrede = k?.ansprechperson ? `Guten Tag ${k.ansprechperson},` : 'Sehr geehrte Damen und Herren,';
   const storno = !!e.stornoVon;
-  const nr = `Nr. ${e.nummer} vom ${e.datum} über ${euro(e.betragCent)}`;
-  const betreff = art === 'erinnerung' ? `Kurze Nachfrage zu Rechnung Nr. ${e.nummer}`
-    : `${storno ? 'Stornorechnung' : 'Rechnung'} Nr. ${e.nummer}`;
+  // Betrag und Zahlungsfrist stehen in der Rechnung und werden hier nicht wiederholt.
+  // Anlass: das eigene Feld der Rechnung, sonst die erste Leistungszeile.
+  // Ohne eigenes Feld: die erste Leistungszeile, aber ohne die Klammer mit dem Namen – in einer Betreffzeile
+  // hat ein Teilnehmername nichts zu suchen.
+  const ausZeile = (r?.positionen?.[0]?.leistung || '').replace(/\s*\(.*$/, '').replace(/\s+TN$/, '').trim();
+  const anlass = (r?.anlass || '').trim() || ausZeile;
+  // Der Zeitraum entfällt, wenn der Anlass das Datum schon nennt.
+  const zeitraum = r?.von && !anlass.includes(r.von)
+    ? (r.bis && r.bis !== r.von ? `Leistungen vom ${r.von} bis ${r.bis}` : `Leistung am ${r.von}`) : '';
+  const bezug = [anlass, zeitraum].filter(Boolean).join(', ');
+  const nr = `Nr. ${e.nummer}`;
+  const betreff = art === 'erinnerung' ? `Kurze Nachfrage zu Rechnung ${nr}`
+    : `${storno ? 'Stornorechnung' : 'Rechnung'} ${nr}${anlass ? ' – ' + anlass : ''}`;
   const text = art === 'erinnerung'
-    ? `${anrede}\n\nich hoffe, bei Ihnen läuft alles gut.\n\nmeine Rechnung ${nr} ist nach meinen Unterlagen noch offen. Vermutlich ist sie im Tagesgeschäft einfach untergegangen.\n\nSollte die Zahlung bereits veranlasst sein, betrachten Sie diese Nachricht bitte als gegenstandslos. Und falls etwas fehlt oder unklar ist, sagen Sie mir gern kurz Bescheid – ich kümmere mich umgehend darum.\n\nVielen Dank für die gute Zusammenarbeit.\n\n${gruss}`
+    ? `${anrede}\n\nich hoffe, bei Ihnen läuft alles gut.\n\nMeine Rechnung ${nr}${bezug ? ` (${bezug})` : ''} ist nach meinen Unterlagen noch offen – vermutlich ist sie im Tagesgeschäft einfach untergegangen.\n\nSollte die Zahlung bereits veranlasst sein, betrachten Sie diese Nachricht bitte als gegenstandslos. Falls etwas fehlt oder unklar ist, sagen Sie mir gern kurz Bescheid – ich kümmere mich umgehend darum.\n\nVielen Dank für die gute Zusammenarbeit.\n\n${gruss}`
     : storno
-      ? `${anrede}\n\nanbei erhalten Sie die Stornorechnung ${nr} zur Rechnung Nr. ${e.stornoVon}.\n\nBitte entschuldigen Sie die Unannehmlichkeit. Für Rückfragen stehe ich Ihnen gern zur Verfügung.\n\n${gruss}`
-      : `${anrede}\n\nanbei erhalten Sie meine Rechnung ${nr}.\n\nIch bitte Sie, den Betrag innerhalb von 14 Tagen unter Angabe der Rechnungsnummer auf das in der Rechnung genannte Konto zu überweisen.\n\nFür Rückfragen stehe ich Ihnen gern zur Verfügung.\n\n${gruss}`;
+      ? `${anrede}\n\nanbei erhalten Sie die Stornorechnung ${nr} zur Rechnung Nr. ${e.stornoVon}.\n\nBitte entschuldigen Sie die Unannehmlichkeit. Bei Fragen erreichen Sie mich jederzeit.\n\n${gruss}`
+      : `${anrede}\n\nherzlichen Dank für die gute Zusammenarbeit.\n\nAnbei meine Rechnung ${nr}${bezug ? ` – ${bezug}` : ''}. Die Zahlungsangaben stehen in der Rechnung selbst.\n\nBei Fragen erreichen Sie mich jederzeit, gern auch telefonisch.\n\n${gruss}`;
   const feldText = el('textarea', { rows: 12, value: text, ariaLabel: 'Mailtext' });
   const adresse = () => `mailto:${encodeURIComponent(k?.email || '')}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(feldText.value)}`;
   const kopieren = el('button', { type: 'button', textContent: 'Text kopieren' });
