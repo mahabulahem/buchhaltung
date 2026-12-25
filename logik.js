@@ -890,8 +890,11 @@ function abrechnung(ordner, { projekt, von, bis, satzCent }, projektName, absend
   <table><thead><tr>${['Datum', 'Von', 'Nach', 'Zweck der Fahrt', 'Besuchte Person / Stelle', 'Nachweise', 'km', 'Betrag'].map(s => `<th>${s}</th>`).join('')}</tr></thead>
   <tbody>${fahrten.map(f => `<tr><td>${h(f.datum)}</td><td>${h(f.start)}</td><td>${h(f.ziel)}${f.umweg ? '<br>Umweg: ' + h(f.umweg) : ''}</td><td>${h(f.zweck)}</td><td>${h(f.kontakt)}</td><td>${belege(f)}</td><td class="z">${f.km}</td><td class="z">${euro(f.km * satz)}</td></tr>`).join('')}
   <tr><td colspan="6"><b>Summe (${euro(satz)} je km)</b></td><td class="z"><b>${km}</b></td><td class="z"><b>${euro(km * satz)}</b></td></tr></tbody></table>
-  <div class="fuss"><p>Bitte um Überweisung auf: ${h(absender.bank)}, IBAN ${h(absender.iban)}<br>
-  Ich versichere, dass die Angaben richtig sind und diese Kosten nicht anderweitig erstattet werden.</p>
+  <div class="fuss"><p>Abgerechnet wird die Wegstreckenentschädigung nach § 5 BRKG; je Dienstreise sind höchstens 130,00 € erstattungsfähig.<br>
+  Bitte um Überweisung auf: ${h(absender.bank)}, IBAN ${h(absender.iban)}</p>
+  <p>Ich versichere, dass die Angaben richtig und vollständig sind, dass ich für diese Fahrten bei keiner anderen Stelle
+  einen Zuschuss beantragt habe oder beantragen werde und dass mir diese Kosten nicht anderweitig erstattet wurden
+  oder in Aussicht gestellt sind.</p>
   <div class="unterschriften"><div>Ort, Datum, Unterschrift Antragsteller/in</div><div>Sachlich richtig (Projektleitung)</div></div></div></html>`;
   return { html, fahrten };
 }
