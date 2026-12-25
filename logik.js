@@ -1400,14 +1400,14 @@ function unterschriftGrund(nr, datum) {
   return `<div class="grund"><svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${W} ${H}" fill="none" stroke="#b9a779" stroke-width=".24">${teile.join('')}${zeilen_.join('')}</svg></div>`;
 }
 
-// Name und Berufsbezeichnung im Kopf: beide Zeilen genau gleich breit und mit derselben erhabenen Kante.
+// Name und Berufsbezeichnung im Kopf: beide Zeilen genau gleich breit und mit erhabener Kante (zweite Zeile halb so stark).
 // Als svg, weil textLength die Breite auf jedem Gerät festlegt. Maße in pt.
 function kopfName(name, rolle) {
   const g1 = 15, breit = Math.round(name.length * g1 * .67), g2 = rolle ? Math.min(13.2, breit / (rolle.length * .455)) : 0;
-  const zeile = (text, y, g, dick) => [[1.1, 2, '#000'], [.6, 1.2, '#000'], [0, -.5, '#dccb9c'], [0, 0, '#b9a779']].map(([x, dy, farbe]) =>
-    `<text x="${(x * .75 * g / g1).toFixed(2)}" y="${(y + dy * .75 * g / g1).toFixed(2)}" textLength="${breit}" font-size="${g.toFixed(2)}" font-weight="${dick}" fill="${farbe}">${h(text)}</text>`).join('');
+  const zeile = (text, y, g, dick, tief) => [[1.1, 2, '#000'], [.6, 1.2, '#000'], [0, -.5, '#dccb9c'], [0, 0, '#b9a779']].map(([x, dy, farbe]) =>
+    `<text x="${(x * .75 * tief).toFixed(2)}" y="${(y + dy * .75 * tief).toFixed(2)}" textLength="${breit}" font-size="${g.toFixed(2)}" font-weight="${dick}" fill="${farbe}">${h(text)}</text>`).join('');
   const hoch = rolle ? 36 : 20;
-  return `<svg class="name" xmlns="http://www.w3.org/2000/svg" width="${breit + 2}pt" height="${hoch}pt" viewBox="0 0 ${breit + 2} ${hoch}" font-family="Georgia, 'Times New Roman', serif">${zeile(name, 14.5, g1, 700)}${rolle ? zeile(rolle, 31, g2, 400) : ''}</svg>`;
+  return `<svg class="name" xmlns="http://www.w3.org/2000/svg" width="${breit + 2}pt" height="${hoch}pt" viewBox="0 0 ${breit + 2} ${hoch}" font-family="Georgia, 'Times New Roman', serif">${zeile(name, 14.5, g1, 700, 1)}${rolle ? zeile(rolle, 31, g2, 400, .5 * g2 / g1) : ''}</svg>`;
 }
 
 // Khatam-Sterne im Kopf: an beiden Rändern kaum sichtbar, zur Mitte hin ganz weg. Einfache Linien ohne Masken.
@@ -1463,7 +1463,7 @@ function html(r, k, a) {
   .kopf .name { display: block; flex: none; position: relative; margin-bottom: -.6mm; }
   .kopf .muster { position: absolute; inset: 0; overflow: hidden; } .muster svg { display: block; }
   .kopf .kontakt { position: relative; text-align: left; color: #fff; font-size: 8.5pt; font-family: Georgia, 'Times New Roman', serif; text-shadow: 0.5px 1px 0 #02221d, 0.9px 1.6px 0 #02221d; }
-  footer { position: fixed; top: 297mm; transform: translateY(calc(-100% - 2mm)); left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; }
+  footer { position: fixed; top: 297mm; transform: translateY(calc(-100% - 2mm)); left: 16mm; right: 16mm; display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 7mm; padding-top: 3mm; border-top: 1.5px solid ${f.akzent}; font-size: 7pt; line-height: 1.55; color: ${f.leise}; white-space: nowrap; text-shadow: 0.24px 0.42px 0 #bccac2; }
   footer b { display: block; color: ${f.tiefe}; font-weight: 600; }
   footer .rolle { display: block; font-weight: 400; color: ${f.tiefe}; }
   footer > div:nth-child(2) { text-align: center; }
