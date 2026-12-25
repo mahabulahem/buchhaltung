@@ -229,7 +229,7 @@ async function mailtext(e, art = 'rechnung', setzen = null) {
   const fertig = async () => { box.remove(); if (merken?.checked) await setzen({ versendet: tagHeute() }); };
   oeffnen.onclick = () => { if (merken?.checked) setTimeout(fertig, 400); };
   const mitAnhang = typeof Web === 'undefined' && art === 'rechnung'
-    ? el('button', { type: 'button', className: 'haupt', textContent: 'In Apple Mail öffnen, mit PDF im Anhang' }) : null;
+    ? el('button', { type: 'button', className: 'haupt', textContent: 'In Thunderbird öffnen, mit PDF im Anhang' }) : null;
   if (mitAnhang) mitAnhang.onclick = () => tun(mitAnhang, async () => {
     await api('/api/mail', { nummer: e.nummer, an: k?.email || '', betreff, text: feldText.value });
     await fertig();

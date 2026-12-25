@@ -49,7 +49,7 @@ async function zeigeRechnungen() {
   const name = r => (r.kundeStand || d.kunden.find(k => k.id === r.kunde) || {}).name;
   inhalt.replaceChildren(
     el('div', { className: 'schnell' }, knopf('Neue Rechnung', async () => bearbeitenNeu()),
-      ...sdKnopf(d),
+      ...dokuKnopf(d),
       ...(typeof Web === 'undefined' && d.rechnungen.some(r => r.status !== 'entwurf' && !r.pdf)
         ? [knopf('Fehlende PDFs erzeugen', async () => { for (const r of d.rechnungen) if (r.status !== 'entwurf' && !r.pdf) await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); })]
         : [])),
@@ -93,7 +93,28 @@ async function zeigeRechnungen() {
         ...alte.map(e => [e.nummer, alteZeile(e)])].sort((a, b) => b[0] - a[0]).map(z => z[1])));
 }
 
-function sdKnopf() { return []; }
+// Monat aus der Doku-App wählen und die Positionen übernehmen (Mac und iPhone).
+function dokuKnopf(d) { return [knopf('Rechnung aus der Doku-App', async () => dokuMonat(d))]; }
+async function dokuMonat(d) {
+  titel('Rechnung aus der Doku-App');
+  let u;
+  try { u = await api('/api/doku'); }
+  catch (e) { meldung.textContent = e.message; inhalt.replaceChildren(knopf('Zurück', zeigeRechnungen)); return; }
+  const kunde = d.kunden.find(k => k.id === 'sd') || d.kunden[0];
+  inhalt.replaceChildren(
+    el('p', { textContent: 'Monat wählen. Die Positionen kommen aus der Doku-App (nur gelesen). Nummer, Prüfung und PDF passieren danach hier im Programm.' }),
+    u.monate.some(m => m.offen > 0) ? null : el('p', { className: 'klein', textContent: 'Zurzeit kein Monat mit offenen Terminen.' }),
+    ...u.monate.map(m => el('div', { className: 'box' },
+      el('b', { textContent: monatName(m.monat) }),
+      el('span', { className: 'klein', textContent: `   ${m.offen} offene Termine · ${euro(m.summeCent)}${m.fakturiert ? ' · im Programm schon fakturiert' : ''}` }),
+      ' ',
+      m.offen > 0 ? knopf('Übernehmen', async () => {
+        if (m.fakturiert && !confirm(`Für ${monatName(m.monat)} gibt es im Programm schon eine Rechnung. Trotzdem eine weitere erstellen?`)) return;
+        const v = await api('/api/doku-vorschlag?monat=' + m.monat);
+        bearbeiten(d, { kunde: kunde.id, layout: 'tabelle', farbe: '', datum: heute(), von: v.von, bis: v.bis, sdMonat: m.monat, positionen: v.positionen }, await weiterberechenbar());
+      }) : null)),
+    knopf('Zurück', zeigeRechnungen));
+}
 
 function bearbeiten(d, r, ausgaben) {
   const kv = !!r.kv;

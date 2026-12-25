@@ -125,7 +125,7 @@ async function zeigeFahrten() {
 
   // Erstattung durch den Arbeitgeber/Träger (z. B. LaNeMo)
   const aProjekt = auswahl(re.projekte.map(p => [p.id, p.name]), projektFilter() || 'lanemo', 'Projekt');
-  const aVon = feld('TT.MM.JJJJ', '01' + heute().slice(2)), aBis = feld('TT.MM.JJJJ', heute()), aSatz = feld('€ je km', '0,20');
+  const aVon = feld('TT.MM.JJJJ', '01' + heute().slice(2)), aBis = feld('TT.MM.JJJJ', heute()), aSatz = feld('€ je km', '0,30');
   const abrechnen = knopf('Abrechnung als PDF', async () => {
     const iso = t => t.split('.').reverse().join('');
     const unvollstaendig = d.fahrten.filter(x => x.projekt === aProjekt.value && x.art === 'betrieblich' && !x.storniert && iso(x.datum) >= iso(aVon.value) && iso(x.datum) <= iso(aBis.value)
@@ -167,7 +167,7 @@ async function zeigeFahrten() {
     el('details', { className: 'box' }, el('summary', { textContent: 'Abrechnung und Export' }),
       el('h2', { textContent: 'Fahrtkostenabrechnung zur Erstattung' }),
       el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Projekt', aProjekt), beschriftet('von', aVon), beschriftet('bis', aBis), beschriftet('€ je km', aSatz), abrechnen),
-      el('p', { className: 'klein', textContent: 'Innerhalb von 6 Monaten nach der Fahrt einreichen. In geförderten Projekten gilt in der Regel die Wegstreckenentschädigung nach § 5 BRKG: 0,20 € je km, höchstens 130,00 € je Dienstreise. 0,30 € nur, wenn der Träger es ausdrücklich zusagt. Die 0,30 € im Fahrtenbuch oben sind die steuerliche Pauschale für die eigene EÜR – das ist etwas anderes.' }),
+      el('p', { className: 'klein', textContent: 'Innerhalb von 6 Monaten nach der Fahrt einreichen. Der Satz ist frei änderbar; in geförderten Projekten gilt häufig die Wegstreckenentschädigung nach § 5 BRKG (0,20 € je km, höchstens 130,00 € je Dienstreise) – bitte beim Träger nachfragen.' }),
       el('h2', { textContent: 'Fahrtenbuch fürs Finanzamt' }),
       el('form', { onsubmit: e => e.preventDefault() }, beschriftet('Jahr', jahr),
         knopf('Alle Fahrten als PDF', async () => laden('pdf', true)), knopf('Alle Fahrten als CSV', async () => laden('csv', true)),

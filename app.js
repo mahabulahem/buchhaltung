@@ -235,6 +235,8 @@
     '/api/fahrten': fahrten,
     '/api/ausgaben': () => L('ausgaben').uebersicht(DATEN, BELEGE),
     '/api/abgabe': angaben => L('abgabe').rechnen(DATEN, BELEGE, jahrPruefen(angaben)),
+    '/api/doku': async () => L('doku').uebersicht(await dokuDatei()),
+    '/api/doku-vorschlag': async q => L('doku').vorschlag(await dokuDatei(), q.monat || ''),
   };
 
   // Änderungen, die die Web-Version schon kann. Alle schreiben nur nummern.json (mit Sicherung davor).
@@ -297,7 +299,19 @@
     }
     if (!LESEN[url.pathname]) throw new Error('Nicht gefunden: ' + url.pathname);
     await schlange; // nie mitten in einer Änderung lesen
-    return kopie(LESEN[url.pathname](Object.fromEntries(url.searchParams)));
+    return kopie(await LESEN[url.pathname](Object.fromEntries(url.searchParams)));
+  }
+
+  // Die Daten der Doku-App liegen in einem anderen OneDrive-Ordner. Der Pfad steht in den Stammdaten
+  // (das Programm trägt ihn am Mac ein), damit er nicht im öffentlichen Code steht. Geholt wird nur beim Aufruf.
+  const DOKU = '/doku.json';
+  async function dokuDatei() {
+    const pfad = L('rechnungen').stammdaten(DATEN).dokuDatei;
+    if (!pfad) throw fuerNutzer('Der Ordner der Doku-App ist noch nicht hinterlegt. Dafür das Programm einmal am Mac starten.');
+    const text = await OneDrive.text(pfad);
+    if (text === null) throw fuerNutzer('Die Daten der Doku-App sind im OneDrive nicht zu finden.');
+    eintraege.set(norm(DOKU), { name: 'doku.json', text });
+    return DOKU;
   }
 
   // ---------- Vorschau und Dateien öffnen ----------

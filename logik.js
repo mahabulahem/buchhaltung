@@ -269,6 +269,15 @@ function lesen(ordner, name, leer) {
   catch { throw R.fehler(`${name} ist beschädigt. Bitte eine Sicherung aus "Backups" zurückholen.`); }
 }
 
+// Schreibt den OneDrive-Pfad der Doku-Daten einmal in die stammdaten.json: Nur so findet die Web-Version
+// die Datei, ohne dass der Pfad im oeffentlichen Code steht.
+function dokuNachtragen(ordner, relativ) {
+  const roh = lesen(ordner, 'stammdaten.json', null);
+  if (!roh || roh.dokuDatei === relativ) return;
+  roh.dokuDatei = relativ;
+  R.speichern(ordner, roh, 'stammdaten.json');
+}
+
 // Ergänzt Projekte auch in einer schon gespeicherten stammdaten.json.
 function stammdaten(o) {
   const s = structuredClone(lesen(o, 'stammdaten.json', START));
@@ -496,7 +505,7 @@ function pdfAblegen(ordner, pdfOrdner, id, erzeugen) {
   return r;
 }
 
-module.exports = { vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent, untertitelNachtragen, absenderVon };
+module.exports = { dokuNachtragen, vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent, untertitelNachtragen, absenderVon };
 
   },
   "./angebote": function (module, exports, require, __dirname, process, Buffer) {
@@ -900,6 +909,122 @@ function abrechnung(ordner, { projekt, von, bis, satzCent }, projektName, absend
 }
 
 module.exports = { abrechnung, ARTEN, laden, liste, neu, stornieren, fahrzeugSpeichern, csv, html };
+
+  },
+  "./doku": function (module, exports, require, __dirname, process, Buffer) {
+// Rechnungen aus der Doku-App: liest die Termine (nur lesen)
+// und baut daraus fertige Rechnungspositionen. Die Rechenregeln sind 1:1 aus der Doku-App
+// übernommen (ueOf, billable, Fahrzeit/Fahrkosten je Fahrttag, Leistungstexte je Terminart).
+// Die Doku-App dient nur der Dokumentation; nummeriert, prüft und stellt wird hier im
+// Rechnungsprogramm. Es wird nichts in die Doku-Daten zurückgeschrieben.
+const fs = require('fs');
+const R = require('./register');
+
+// Leistungstext je Terminart – wörtlich wie in der Doku-App.
+const ARTEN_TEXT = {
+  coaching: n => `Sozialcoaching TN (${n})`,
+  erst: n => `Sozialcoaching TN (${n})`,
+  begleitung: n => `Sozialcoaching TN (${n})`,
+  abschluss: n => `Sozialcoaching TN (${n})`,
+  eg: n => `Eignungsgespräch in Landessprache TN (${n})`,
+  empf: n => `Empfehlungsgespräch TN (${n})`,
+  schulung: (n, t) => t.titel || 'Schulung',
+};
+
+// Lübeck-Standorte = Fahrttage. Deckt auch die alte, umbenannte Kennung "luebeck" ab,
+// die in vielen Terminen noch steht und sonst keine Fahrtkosten bekäme.
+const LUEBECK = new Set(['luebeck', 'luebeck17', 'aussen']);
+
+const r2 = x => Math.round(x * 100) / 100;
+const mins = t => { if (!t) return null; const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+const monthOf = s => String(s || '').slice(0, 7);
+const sortT = (a, b) => (a.datum + (a.von || '99')).localeCompare(b.datum + (b.von || '99'));
+const fDs = iso => /^\d{4}-\d{2}-\d{2}/.test(iso || '') ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '';
+
+// Unterrichtseinheiten eines Termins: Dauer / 45 min, oder manuell gesetzter Wert.
+function ueOf(t) {
+  if (t.ueManuell != null && t.ueManuell !== '') return Number(t.ueManuell);
+  const a = mins(t.von), b = mins(t.bis);
+  if (a == null || b == null || b <= a) return 0;
+  return r2((b - a) / 45);
+}
+const billable = t => (t.status === 'durchgefuehrt' || t.status === 'fehl_abr') && !t.nichtAbrechnen;
+const fahrttag = (ort, orte) => { const o = (orte || []).find(x => x.id === ort); return o ? !!o.fahrt : LUEBECK.has(ort); };
+
+function laden(datei) {
+  if (!fs.existsSync(datei))
+    throw R.fehler(`Doku-Daten nicht gefunden: ${datei}. Ist OneDrive synchronisiert? Pfad in config.json prüfen.`);
+  try {
+    const S = JSON.parse(fs.readFileSync(datei, 'utf8'));
+    if (!S || !Array.isArray(S.termine)) throw new Error();
+    return S;
+  } catch (e) {
+    if (e.fuerNutzer) throw e;
+    throw R.fehler('Die Daten der Doku-App sind nicht lesbar.');
+  }
+}
+
+// Rechnungspositionen eines Monats im Format des Rechnungsprogramms.
+// offeneNur=true (Standard): nur Termine, die in der Doku noch keine Rechnungsnummer tragen.
+function positionen(S, monat, offeneNur = true) {
+  const s = S.settings || {};
+  const satzCent = Math.round((Number(s.satzUE) || 0) * 100);
+  const kmCent = Math.round((Number(s.kmSatz) || 0) * 100);
+  const kmTag = Number(s.kmTag) || 0;
+  const fahrzeitUE = Number(s.fahrzeitUE) || 0;
+  const tnById = id => (S.tn || []).find(x => x.id === id);
+  const ts = (S.termine || []).filter(t => monthOf(t.datum) === monat && billable(t) && (!offeneNur || !t.reNr)).sort(sortT);
+  const tage = [...new Set(ts.map(t => t.datum))];
+  const P = [];
+  for (const d of tage) {
+    const dt = ts.filter(t => t.datum === d);
+    for (const t of dt) {
+      const tn = tnById(t.tnId), name = tn ? tn.name : '';
+      let txt = (ARTEN_TEXT[t.art] || ARTEN_TEXT.coaching)(name, t);
+      if (t.status === 'fehl_abr') txt += ' – Fehlzeit (unentschuldigt)';
+      if (t.ort === 'kiel' && tn) txt += ' Kiel';
+      P.push({ datum: fDs(d), leistung: txt, jc: (tn && tn.kdnr) || '-', satzCent, anzahl: ueOf(t), einheit: 'UE' });
+    }
+    if (dt.some(t => fahrttag(t.ort, s.orte))) {
+      P.push({ datum: fDs(d), leistung: 'Fahrzeit (Hin- und Rückweg)', jc: '-', satzCent, anzahl: fahrzeitUE, einheit: 'UE' });
+      P.push({ datum: fDs(d), leistung: 'Fahrkosten (Hin- und Rückweg)', jc: '-', satzCent: kmCent, anzahl: kmTag, einheit: 'Km' });
+    }
+  }
+  return P;
+}
+
+const zeileCent = p => Math.round(p.satzCent * p.anzahl);
+const summeCent = P => P.reduce((a, p) => a + zeileCent(p), 0);
+
+// Monatsübersicht: welche Monate haben abrechenbare Termine, wie viele davon offen, grobe Summe.
+function monate(S) {
+  const map = {};
+  for (const t of (S.termine || [])) {
+    if (!billable(t)) continue;
+    const m = monthOf(t.datum);
+    (map[m] ||= { monat: m, termine: 0, offen: 0 }).termine++;
+    if (!t.reNr) map[m].offen++;
+  }
+  return Object.values(map).sort((a, b) => b.monat.localeCompare(a.monat))
+    .map(x => ({ ...x, summeCent: summeCent(positionen(S, x.monat)) }));
+}
+
+// Für den Server: Übersicht aller Monate (liest die Datei).
+function uebersicht(datei) {
+  return { monate: monate(laden(datei)) };
+}
+
+// Für den Server: fertiger Rechnungsvorschlag eines Monats (von/bis + Positionen).
+function vorschlag(datei, monat) {
+  if (!/^\d{4}-\d{2}$/.test(String(monat || ''))) throw R.fehler('Bitte einen Monat im Format JJJJ-MM wählen.');
+  const S = laden(datei);
+  const P = positionen(S, monat);
+  if (!P.length) throw R.fehler(`Für ${monat} gibt es in der Doku keine offenen, abrechenbaren Termine.`);
+  const tage = [...new Set((S.termine || []).filter(t => monthOf(t.datum) === monat && billable(t) && !t.reNr).map(t => t.datum))].sort();
+  return { monat, von: fDs(tage[0]), bis: fDs(tage.at(-1)), positionen: P, summeCent: summeCent(P) };
+}
+
+module.exports = { uebersicht, vorschlag, positionen, monate, ueOf, billable, laden, _fahrttag: fahrttag };
 
   },
   "./nachweise": function (module, exports, require, __dirname, process, Buffer) {
