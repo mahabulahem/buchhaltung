@@ -199,7 +199,8 @@ function korrigieren(ordner, pdfOrdner, angaben) {
   let dateien = e.dateien;
   if (angaben.pdf) {
     const inhalt = Buffer.from(String(angaben.pdf.base64 || ''), 'base64');
-    if (inhalt.subarray(0, 5).toString() !== '%PDF-') throw fehler('Die neue Datei ist keine PDF.');
+    // Buchstabenweise lesen: Am Mac ist das ein Buffer, in der Web-Version ein Uint8Array.
+    if (Array.from(inhalt.subarray(0, 5), c => String.fromCharCode(c)).join('') !== '%PDF-') throw fehler('Die neue Datei ist keine PDF.');
     if (!fs.existsSync(pdfOrdner)) throw fehler(`Rechnungsordner nicht gefunden: ${pdfOrdner}`);
     const bisher = e.dateien.find(d => fs.existsSync(path.join(pdfOrdner, d)));
     const ziel = path.join(pdfOrdner, bisher || `Rechnung Nr. ${e.nummer} (korrigiert).pdf`);

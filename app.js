@@ -92,7 +92,8 @@
       merken(ziel);
       eintraege.set(ziel, { ...alt, ordner: false, text: q?.text, bytes: q?.bytes, neu: !alt || alt.neu });
       eintraege.delete(quelle);
-      vorgang.splice(vorgang.indexOf(quelle), 1);
+      const i = vorgang.indexOf(quelle);
+      if (i >= 0) vorgang.splice(i, 1);   // umbenannte Datei, die vorher schon im OneDrive lag: nichts zu streichen
     },
     unlinkSync: gesperrt, rmSync: gesperrt, mkdtempSync: gesperrt,
   };
@@ -265,6 +266,19 @@
     '/api/ausgabe-loeschen': b => L('ausgaben').ausgabeLoeschen(DATEN, b.id),
     '/api/kategorie': b => L('ausgaben').kategorieNeu(DATEN, b.name),
     '/api/beleg-eingang': b => L('ausgaben').belegInEingang(BELEGE, b),
+
+    '/api/nachweis': b => L('nachweise').hinzufuegen(DATEN, b),
+    '/api/nachweis-entfernen': b => L('nachweise').entfernen(DATEN, b),
+    // Korrektur einer Rechnung, die nicht im Programm geschrieben wurde (gleiche Regel wie am Mac).
+    '/api/korrektur': b => {
+      // Eine neue PDF einsetzen heißt: die alte im OneDrive umbenennen. Das kann die Web-Version nicht sicher, also nur am Mac.
+      if (b.pdf) throw fuerNutzer('Eine andere PDF-Datei lässt sich nur am Mac einsetzen. Angaben und Notiz gehen hier.');
+      const alt = L('register').laden(DATEN)?.nummern[Number(b.nummer)];
+      const imProgramm = L('rechnungen').alle(DATEN).rechnungen.some(x => x.nummer === Number(b.nummer));
+      if (alt && imProgramm && (b.betragCent !== alt.betragCent || String(b.datum).trim() !== alt.datum || String(b.auftraggeber).trim() !== alt.auftraggeber || b.pdf))
+        throw fuerNutzer('Diese Rechnung wurde im Programm geschrieben. Betrag, Datum, Auftraggeber und PDF lassen sich nur über „Stornieren“ und eine neue Rechnung ändern. Die Notiz können Sie hier ändern.');
+      L('register').korrigieren(DATEN, PDFS, b);
+    },
   };
 
   // Kopie wie nach einer Übertragung vom Server: Die Oberfläche darf das Ergebnis verändern.
