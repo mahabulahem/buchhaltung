@@ -1174,7 +1174,7 @@ const KATEGORIE_ZEILE = {
 const jahrVon = d => Number(d.split('.')[2]);
 const monatVon = d => Number(d.split('.')[1]);
 
-function rechnen(ordner, belege, { jahr, telefonProzent = 20, homeofficeTage = 0, projekt = '' }) {
+function rechnen(ordner, belege, { jahr, telefonProzent = 100, homeofficeTage = 0, projekt = '' }) {
   jahr = Number(jahr);
   const s = RE.stammdaten(ordner);
   const art = id => s.projekte.find(p => p.id === id)?.art || 'freiberuflich';

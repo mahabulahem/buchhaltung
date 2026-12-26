@@ -2,7 +2,7 @@
 // Übersicht und EÜR-Vorbereitung.
 async function zeigeAbgabe(werte = {}) {
   titel('EÜR & Abgabe');
-  const w = { jahr: String(new Date().getFullYear()), telefonProzent: '20', homeofficeTage: '0', ...werte };
+  const w = { jahr: String(new Date().getFullYear()), telefonProzent: '100', homeofficeTage: '0', ...werte };
   const d = await api('/api/abgabe?' + new URLSearchParams(w));
   const jahr = feld('Jahr', w.jahr), tel = feld('%', w.telefonProzent), home = feld('Tage', w.homeofficeTage);
   const neu = () => ({ jahr: jahr.value, telefonProzent: tel.value, homeofficeTage: home.value });
