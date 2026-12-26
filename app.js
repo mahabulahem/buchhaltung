@@ -291,6 +291,21 @@
     },
   };
 
+  // Mit einer Rechnung gehen auch ihre PDFs in den Papierkorb von OneDrive (gleiche Regel wie am Mac).
+  // Gesucht wird vor dem Löschen, weggelegt erst danach: Scheitert das Löschen, bleiben die Dateien liegen.
+  const MIT_PDFS = ['/api/rechnung-loeschen', '/api/entwurf-loeschen'];
+  async function pdfsFinden(id) {
+    await schlange;
+    const RE = L('rechnungen'), ort = RE.pdfOrdnerVon(RE.finden(RE.alle(DATEN), id));
+    const liste = ort ? await OneDrive.kinder(`${ONEDRIVE[PDFS]}/${sicher(ort)}`) : null;
+    return RE.pdfsVon(DATEN, id, (liste || []).filter(e => !e.ordner).map(e => e.name));
+  }
+  async function pdfsLoeschen(pdfs) {
+    const geblieben = [];
+    for (const d of pdfs) if (!await OneDrive.loeschen(`${ONEDRIVE[PDFS]}/${sicher(d)}`).catch(() => false)) geblieben.push(d);
+    return geblieben;
+  }
+
   // Kopie wie nach einer Übertragung vom Server: Die Oberfläche darf das Ergebnis verändern.
   const kopie = wert => JSON.parse(JSON.stringify(wert));
 
@@ -298,7 +313,9 @@
     const url = new URL(pfad, location.origin);
     if (daten) {
       if (!AENDERN[url.pathname]) throw nurLesen();
-      const ergebnis = await aendern(() => AENDERN[url.pathname](daten));
+      const pdfs = MIT_PDFS.includes(url.pathname) ? await pdfsFinden(daten.id) : null;
+      const ergebnis = await aendern(() => AENDERN[url.pathname](daten)) || {};
+      if (pdfs) ergebnis.pdfGeblieben = await pdfsLoeschen(pdfs);
       document.dispatchEvent(new CustomEvent('gespeichert'));
       return kopie({ ...stand(), ...ergebnis });
     }

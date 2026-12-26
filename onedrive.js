@@ -81,5 +81,11 @@ window.OneDrive = (() => {
     return { etag: eintrag.eTag };
   }
 
-  return { kinder, downloadUrl, text, anlegen, ordnerAnlegen, ersetzen };
+  // Legt eine Datei in den Papierkorb von OneDrive (dort lässt sie sich zurückholen). true: Sie ist nicht mehr da.
+  async function loeschen(pfad) {
+    const res = await senden(`${WURZEL}:/${kodiert(pfad)}`, { method: 'DELETE', headers: {} });
+    return res.ok || res.status === 404;
+  }
+
+  return { loeschen, kinder, downloadUrl, text, anlegen, ordnerAnlegen, ersetzen };
 })();

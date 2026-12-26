@@ -80,6 +80,7 @@ window.Einstellungen = (() => {
     'LaNeMo-Fahrt(en) ohne vollständige Nachweise': 'رحلة LaNeMo بلا إثباتات كاملة', 'Wohin?': 'إلى أين؟', 'Wozu?': 'لأي غرض؟', 'Bei wem? (Person / Firma)': 'عند من؟ (شخص / جهة)', 'Tacho nach der Fahrt': 'العدّاد بعد الرحلة', 'Tacho vor der Fahrt': 'العدّاد قبل الرحلة',
     // Fragen des Browsers
     'Ungespeicherte Eingaben verwerfen?': 'تجاهل الإدخالات غير المحفوظة؟', 'Abschließen? Die Rechnung bekommt die nächste Nummer und kann danach nicht mehr geändert werden.': 'إنهاء؟ تأخذ الفاتورة الرقم التالي ولا يمكن تعديلها بعد ذلك.',
+    'Diesen Entwurf löschen? Die gespeicherte PDF kommt mit in den Papierkorb.': 'حذف هذه المسودة؟ ملف PDF المحفوظ ينتقل معها إلى سلة المهملات.',
     'Diesen Entwurf (ohne Nummer) löschen?': 'حذف هذه المسودة (بلا رقم)؟', 'Name der Vorlage:': 'اسم القالب:', 'Vorlage gespeichert.': 'تم حفظ القالب.', 'Name der neuen Kategorie:': 'اسم الفئة الجديدة:',
     // Einstellungen
     'Sprache': 'اللغة', 'Deutsch': 'Deutsch', 'Arabisch': 'العربية', 'Erscheinung': 'المظهر', 'Automatisch': 'تلقائي', 'Dunkel': 'داكن', 'Hell': 'فاتح', 'Farbwelt': 'الألوان', 'Bewegung': 'الحركة', 'Lebhaft': 'حيوية', 'Ruhig': 'هادئة',
@@ -90,6 +91,8 @@ window.Einstellungen = (() => {
     'Auf Vorgaben zurücksetzen': 'إعادة الإعدادات الافتراضية', 'Größere Schrift in der ganzen Oberfläche.': 'خط أكبر في كل الواجهة.',
   };
   const MUSTER = [
+    [/^Rechnung Nr\. (\d+) wirklich löschen\? Die Nummer wird wieder frei\. Ist die PDF im Ordner gespeichert, kommt sie mit in den Papierkorb\.$/, 'حذف الفاتورة رقم $1؟ يصبح الرقم متاحاً من جديد. إذا كان ملف PDF محفوظاً في المجلد ينتقل معها إلى سلة المهملات.'],
+    [/^Gelöscht\. Diese PDF liegt aber noch im Ordner: (.+)$/, 'تم الحذف، لكن ملف PDF هذا ما زال في المجلد: $1'],
     [/^Nummer (\d+) vergeben$/, 'إصدار الرقم $1'], [/^(\d+) Rechnung\(en\)$/, '$1 فاتورة'], [/^Einnahmen (\d{4})$/, 'إيرادات $1'], [/^Gewinn (\d{4})$/, 'ربح $1'], [/^Monate (\d{4})$/, 'أشهر $1'],
     [/^versendet (\d\d\.\d\d\.\d{4})$/, 'أُرسلت $1'], [/^bezahlt (\d\d\.\d\d\.\d{4}): (.+)$/, 'دُفعت $1: $2'], [/^bezahlt am (\d\d\.\d\d\.\d{4})$/, 'دُفعت في $1'], [/^offen, versendet (\d\d\.\d\d\.\d{4})$/, 'غير مدفوعة، أُرسلت $1'], [/^offen$/, 'غير مدفوعة'],
     [/^Offene Posten: (\d+) · (.+)$/, 'غير المدفوع: $1 · $2'], [/^(.+) von (.+) eingegangen$/, 'ورد $1 من $2'], [/^Lücke: Nummer (\d+) ist nicht erklärt\.$/, 'فجوة: الرقم $1 بلا تفسير.'], [/^Rechnung (\d+) korrigieren$/, 'تصحيح الفاتورة $1'],

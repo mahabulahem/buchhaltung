@@ -27,8 +27,23 @@ nav.addEventListener('click', e => {
 // Ausgaben und betriebliche Fahrten, die auf eine Rechnung übernommen werden können.
 const weiterberechenbar = async () => [...(await api('/api/ausgaben')).ausgaben,
   ...(await api('/api/fahrten')).fahrten.filter(f => f.art === 'betrieblich' && !f.storniert)];
-const HAUPT = /^(Neue Rechnung|Neuer Kosten|Abschließen|Speichern \+|Ausgabe speichern|Fahrt speichern|Abrechnung|Paket)/;
+const HAUPT = /^(Neue Rechnung|Neuer Kosten|Abschließen|Speichern \+|Ausgabe speichern|Fahrt speichern|Abrechnung|Paket|Im Ordner speichern)/;
 const knopf = (text, aktion) => el('button', { type: 'button', className: HAUPT.test(text) ? 'haupt' : '', textContent: text, onclick: e => tun(e.target, aktion) });
+
+// Löscht und zeigt die Liste neu. Eine PDF, die sich nicht in den Papierkorb legen ließ, wird genannt.
+async function loeschenMitPdf(pfad, id) {
+  const { pdfGeblieben = [] } = await api(pfad, { id });
+  await zeigeRechnungen();
+  if (pdfGeblieben.length) meldung.textContent = `Gelöscht. Diese PDF liegt aber noch im Ordner: ${pdfGeblieben.join(', ')}`;
+}
+// Fertige Rechnung als PDF, ohne sie im Rechnungsordner abzulegen (nur am Mac).
+async function pdfOhneAblage(id) {
+  const res = await fetch('/rechnung.pdf?id=' + encodeURIComponent(id));
+  if (!res.ok) throw new Error((await res.json()).fehler);
+  const adresse = URL.createObjectURL(await res.blob());
+  speichernAls(adresse, decodeURIComponent(res.headers.get('Content-Disposition').split("UTF-8''")[1]));
+  setTimeout(() => URL.revokeObjectURL(adresse), 60000);
+}
 
 let bearbeitenNeu = () => {};
 async function zeigeRechnungen() {
@@ -51,7 +66,12 @@ async function zeigeRechnungen() {
     el('div', { className: 'schnell' }, knopf('Neue Rechnung', async () => bearbeitenNeu()),
       ...dokuKnopf(d),
       ...(typeof Web === 'undefined' && d.rechnungen.some(r => r.status !== 'entwurf' && !r.pdf)
-        ? [knopf('Fehlende PDFs erzeugen', async () => { for (const r of d.rechnungen) if (r.status !== 'entwurf' && !r.pdf) await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); })]
+        ? [knopf('Alle fertigen Rechnungen im Ordner speichern', async () => {
+            const offen = d.rechnungen.filter(r => r.status !== 'entwurf' && !r.pdf);
+            if (!confirm(`Diese Rechnungen als PDF im Ordner speichern? Nr. ${offen.map(r => r.nummer).join(', ')}`)) return;
+            for (const r of offen) await api('/api/pdf', { id: r.id });
+            await zeigeRechnungen();
+          })]
         : [])),
     el('section', { className: 'box' }, el('h2', { textContent: 'Meine Vorlagen' }),
       ...d.vorlagen.map(v => el('span', { className: 'schnell', style: 'display:inline-flex;margin:0 14px 8px 0' },
@@ -69,12 +89,12 @@ async function zeigeRechnungen() {
           bildKnopf('auge', 'Ansehen', async () => r.pdf ? dateiVorschau('/pdf?datei=' + encodeURIComponent(r.pdf), r.pdf.split('/').pop())
             : typeof Web !== 'undefined' ? Web.oeffnen('/vorschau?id=' + r.id) : window.open('/vorschau?id=' + r.id, '_blank')),
           r.status !== 'entwurf' ? bildKnopf('laden', 'Herunterladen', async () => {
-            let pfad = r.pdf;
-            if (!pfad && typeof Web !== 'undefined') return Web.pdfLaden(r.id);   // ohne Mac: die PDF entsteht hier im Browser
-            if (!pfad) { await api('/api/pdf', { id: r.id }); pfad = (await api('/api/rechnungen')).rechnungen.find(x => x.id === r.id)?.pdf; }
-            if (!pfad) return;
-            speichernAls((await dateiHolen('/pdf?datei=' + encodeURIComponent(pfad), pfad.split('/').pop())).adresse, pfad.split('/').pop());
+            // Noch nicht im Ordner: Die PDF entsteht nur zum Herunterladen.
+            if (!r.pdf) return typeof Web !== 'undefined' ? Web.pdfLaden(r.id) : pdfOhneAblage(r.id);
+            speichernAls((await dateiHolen('/pdf?datei=' + encodeURIComponent(r.pdf), r.pdf.split('/').pop())).adresse, r.pdf.split('/').pop());
           }) : null,
+          typeof Web === 'undefined' && r.status !== 'entwurf' && !r.pdf
+            ? knopf('Im Ordner speichern', async () => { await api('/api/pdf', { id: r.id }); await zeigeRechnungen(); }) : null,
           r.status === 'entwurf'
             ? knopf('Bearbeiten', async () => bearbeiten(d, r, await weiterberechenbar()))
             : (!r.stornoVon ? knopf('Bearbeiten', async () => {
@@ -86,10 +106,10 @@ async function zeigeRechnungen() {
           }) : null,
           r.status === 'entwurf'
             ? knopf('Löschen', async () => {
-                if (confirm('Diesen Entwurf (ohne Nummer) löschen?')) { await api('/api/entwurf-loeschen', { id: r.id }); await zeigeRechnungen(); }
+                if (confirm(r.pdfAlt?.length ? 'Diesen Entwurf löschen? Die gespeicherte PDF kommt mit in den Papierkorb.' : 'Diesen Entwurf (ohne Nummer) löschen?')) await loeschenMitPdf('/api/entwurf-loeschen', r.id);
               })
             : (!r.stornoVon ? knopf('Löschen', async () => {
-                if (confirm(`Rechnung Nr. ${r.nummer} wirklich löschen? Die Nummer wird wieder frei. Eine bereits im Auftraggeber-Ordner gespeicherte PDF bleibt liegen und muss ggf. von Hand gelöscht werden.`)) { await api('/api/rechnung-loeschen', { id: r.id }); await zeigeRechnungen(); }
+                if (confirm(`Rechnung Nr. ${r.nummer} wirklich löschen? Die Nummer wird wieder frei. Ist die PDF im Ordner gespeichert, kommt sie mit in den Papierkorb.`)) await loeschenMitPdf('/api/rechnung-loeschen', r.id);
               }) : null),
           r.stornoVon ? null : knopf('Kopieren', async () => bearbeiten(d, { kunde: r.kunde, datum: heute(), anrede: r.anrede, einleitung: r.einleitung,
             positionen: r.positionen.map(({ ausgabeId, ...p }) => ({ ...p, datum: '' })) }, await weiterberechenbar()))))]),
@@ -212,12 +232,11 @@ function bearbeiten(d, r, ausgaben) {
     ] : [
       knopf('Entwurf speichern', async () => { await speichern(); await zeigeRechnungen(); }),
       knopf('Speichern und ansehen', async () => { const id = await speichern(); Web.oeffnen('/vorschau?id=' + id); }),
-      knopf('Abschließen (Nummer + PDF)', async () => {
+      knopf('Abschließen (Nummer)', async () => {
         const id = await speichern();
-        if (!confirm('Abschließen? Die Rechnung bekommt die nächste Nummer und kann danach nicht mehr geändert werden.')) return;
+        if (!confirm('Abschließen? Die Rechnung bekommt die nächste Nummer und kann danach nicht mehr geändert werden. Die PDF kommt erst in den Ordner, wenn du in der Liste „Im Ordner speichern“ drückst.')) return;
         await api('/api/abschliessen', { id });
-        try { await api('/api/pdf', { id }); await zeigeRechnungen(); }
-        catch (e) { await zeigeRechnungen(); throw e; }
+        await zeigeRechnungen();
       }),
       knopf('Zurück ohne Speichern', zeigeRechnungen),
     ])));

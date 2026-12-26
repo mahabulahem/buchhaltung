@@ -456,6 +456,12 @@ function abschliessen(ordner, id) {
   return r;
 }
 
+// Die abgelegte PDF gilt nicht mehr, liegt aber noch im Ordner: merken, damit sie beim Löschen der Rechnung mitgeht.
+function pdfAbloesen(r) {
+  if (r.pdf) r.pdfAlt = [...new Set([...(r.pdfAlt || []), r.pdf])];
+  r.pdf = '';
+}
+
 // Eine abgeschlossene Rechnung wieder zum Entwurf machen (ändern). Die Nummer bleibt reserviert und wird
 // beim erneuten Abschließen wiederverwendet – kein Nummernsprung, keine Lücke.
 function zurueckEntwurf(ordner, id) {
@@ -467,35 +473,49 @@ function zurueckEntwurf(ordner, id) {
   r.behaeltNummer = r.nummer;
   r.status = 'entwurf';
   r.nummer = null;
-  r.pdf = ''; // alte PDF-Verknüpfung vergessen – nach dem Ändern wird neu erzeugt
+  pdfAbloesen(r); // nach dem Ändern gilt die alte PDF nicht mehr
   R.speichern(ordner, db, 'rechnungen.json');
   return r;
 }
 
 // Unterschrift nachträglich hinzufügen oder entfernen. Nummer, Inhalt und Betrag bleiben, wie sie sind.
-// Eine schon abgelegte PDF bleibt liegen; beim nächsten Herunterladen entsteht eine neue daneben.
+// Eine schon abgelegte PDF bleibt liegen; beim nächsten Speichern entsteht eine neue daneben.
 function unterschriftSetzen(ordner, id, mit) {
   const db = alle(ordner);
   const r = finden(db, id);
   if ((r.unterschrift === true) === (mit === true)) return r;
   r.unterschrift = mit === true;
-  if (r.status !== 'entwurf') r.pdf = '';
+  if (r.status !== 'entwurf') pdfAbloesen(r);
   R.speichern(ordner, db, 'rechnungen.json');
   return r;
 }
 
 // Eine abgeschlossene Rechnung einfach löschen (wie in Excel). Die höchste Nummer wird wieder frei.
-// Eine bereits abgelegte PDF im Auftraggeber-Ordner bleibt liegen (nicht automatisch gelöscht).
+// Ihre PDFs (siehe pdfsVon) räumt der Aufrufer weg: am Mac in den Papierkorb, im Web in den Papierkorb von OneDrive.
 function abgeschlosseneLoeschen(ordner, id) {
   const db = alle(ordner);
   const r = finden(db, id);
   if (r.status !== 'abgeschlossen') throw R.fehler('Nur abgeschlossene Rechnungen.');
   if (r.stornoVon) throw R.fehler('Eine Stornorechnung wird nicht gelöscht.');
   R.nummerEntfernen(ordner, r.nummer);
-  const pdf = r.pdf || '';
   db.rechnungen = db.rechnungen.filter(x => x.id !== id);
   R.speichern(ordner, db, 'rechnungen.json');
-  return { pdf };
+}
+
+// Alle PDFs, die zu einer Rechnung im Rechnungsordner liegen: die aktuelle, frühere Fassungen und
+// Kopien mit genau demselben Namen ("… (2).pdf"). Dateien anderer Rechnungen sind nie dabei.
+// "namen": die Dateinamen im Ordner des Auftraggebers.
+const pdfOrdnerVon = r => r.kundeStand?.ordner || '';
+function pdfsVon(ordner, id, namen) {
+  const db = alle(ordner), r = finden(db, id), gleich = s => s.normalize('NFC');
+  const fremd = new Set(db.rechnungen.filter(x => x.id !== id).flatMap(x => [x.pdf, ...(x.pdfAlt || [])]).filter(Boolean).map(gleich));
+  const dateien = [r.pdf, ...(r.pdfAlt || [])].filter(Boolean);
+  if (r.nummer && r.kundeStand) {
+    const stamm = gleich(dateiname(r, r.kundeStand).slice(0, -4));
+    for (const n of namen) if (gleich(n).startsWith(stamm) && /^( \(\d+\))?\.pdf$/.test(gleich(n).slice(stamm.length))) dateien.push(path.join(pdfOrdnerVon(r), n));
+  }
+  const gesehen = new Set();
+  return dateien.filter(d => !fremd.has(gleich(d)) && !gesehen.has(gleich(d)) && gesehen.add(gleich(d)));
 }
 
 // Schreibt das PDF in den Auftraggeber-Ordner. Vorhandene Dateien werden nie überschrieben.
@@ -517,7 +537,7 @@ function pdfAblegen(ordner, pdfOrdner, id, erzeugen) {
   return r;
 }
 
-module.exports = { dokuNachtragen, vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, unterschriftSetzen, zurueckEntwurf, abgeschlosseneLoeschen, pdfAblegen, dateiname, zeileCent, summeCent, untertitelNachtragen, absenderVon };
+module.exports = { dokuNachtragen, vorlagen, vorlageSpeichern, vorlageLoeschen, positionen, EINHEITEN, stammdaten, alle, finden, kundeSpeichern, entwurfSpeichern, projektNeu, entwurfLoeschen, stornoEntwurf, abschliessen, unterschriftSetzen, zurueckEntwurf, abgeschlosseneLoeschen, pdfsVon, pdfOrdnerVon, pdfAblegen, dateiname, zeileCent, summeCent, untertitelNachtragen, absenderVon };
 
   },
   "./angebote": function (module, exports, require, __dirname, process, Buffer) {
